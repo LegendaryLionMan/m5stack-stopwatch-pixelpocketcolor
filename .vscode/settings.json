@@ -1,0 +1,35 @@
+{
+    // PlatformIO C++ IntelliSense for the M5Stack StopWatch project.
+    // Two targets with different include paths:
+    //   [env:native]           -> include/native, src   (SDL2 simulator)
+    //   [env:m5stack-stopwatch] -> include/esp32, src   (ESP32-S3R8 firmware)
+    // Both include dirs are listed so IntelliSense resolves either target.
+    "files.associations": {
+        "*.h": "cpp",
+        "*.hpp": "cpp",
+        "*.cpp": "cpp",
+        "*.ino": "cpp"
+    },
+
+    "files.exclude": {
+        ".pio": true,
+        ".pioenvs": true,
+        ".piolibdeps": true,
+        "reference": true
+    },
+
+    "search.exclude": {
+        ".pio": true,
+        "reference": true,
+        "**/*.map": true,
+        "**/*.elf": true,
+        "**/*.bin": true
+    },
+
+    "[cpp]": {
+        "editor.defaultIntelliSenseMode": "linux-gcc-x64"
+    },
+    "[c]": {
+        "editor.defaultIntelliSenseMode": "linux-gcc-x64"
+    }
+}

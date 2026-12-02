@@ -1,0 +1,208 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 240" width="820" height="240" role="img" aria-label="PIXELPOCKET COLOUR logo">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B1022"/>
+      <stop offset="55%" stop-color="#111A36"/>
+      <stop offset="100%" stop-color="#17244A"/>
+    </linearGradient>
+    <linearGradient id="rimGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.55"/>
+      <stop offset="50%" stop-color="#3DD97E" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#FFC53D" stop-opacity="0.55"/>
+    </linearGradient>
+    <radialGradient id="dialGlow" cx="50%" cy="48%" r="55%">
+      <stop offset="0%" stop-color="#1E2C58"/>
+      <stop offset="100%" stop-color="#060914"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Full Stadium Capsule Backdrop -->
+  <rect x="8" y="16" width="804" height="208" rx="104" fill="url(#bgGrad)" stroke="#26345C" stroke-width="3"/>
+  <rect x="13" y="21" width="794" height="198" rx="99" fill="none" stroke="url(#rimGrad)" stroke-width="1.5" stroke-opacity="0.6"/>
+
+  <!-- Physical Watch Left (BtnA) & Right (BtnB) Button Nubs -->
+  <rect x="18" y="96" width="12" height="48" rx="6" fill="#22D3EE"/>
+  <rect x="218" y="96" width="12" height="48" rx="6" fill="#FFC53D"/>
+
+  <!-- M5Stack StopWatch Circular Titanium Bezel & AMOLED Screen -->
+  <circle cx="124" cy="120" r="95" fill="#182242" stroke="#364A7D" stroke-width="3"/>
+  <circle cx="124" cy="120" r="83" fill="url(#dialGlow)" stroke="#0B0E1A" stroke-width="2"/>
+
+  <!-- Outer XP (Left Cyan) & Care (Right Green) Bezel Arcs -->
+  <path d="M 65 71 A 77 77 0 0 0 65 169" fill="none" stroke="#1E2949" stroke-width="7" stroke-linecap="round"/>
+  <path d="M 65 169 A 77 77 0 0 1 51 96" fill="none" stroke="#22D3EE" stroke-width="7" stroke-linecap="round"/>
+  <path d="M 183 71 A 77 77 0 0 1 183 169" fill="none" stroke="#1E2949" stroke-width="7" stroke-linecap="round"/>
+  <path d="M 183 169 A 77 77 0 0 0 197 96" fill="none" stroke="#3DD97E" stroke-width="7" stroke-linecap="round"/>
+
+  <!-- AMOLED Dial Stars -->
+  <rect x="74" y="66" width="5" height="5" fill="#FFC53D"/>
+  <rect x="166" y="62" width="5" height="5" fill="#22D3EE"/>
+  <rect x="64" y="142" width="4" height="4" fill="#F778BA"/>
+  <rect x="176" y="152" width="5" height="5" fill="#3DD97E"/>
+  <rect x="152" y="54" width="3" height="3" fill="#E6EEF8" opacity="0.7"/>
+
+  <!-- 8-Bit Companion Sprite (Pyrobit) -->
+  <g shape-rendering="crispEdges">
+    <rect x="118" y="72" width="6" height="6" fill="#FFD447"/>
+    <rect x="112" y="78" width="6" height="6" fill="#FFD447"/>
+    <rect x="118" y="78" width="6" height="6" fill="#FFD447"/>
+    <rect x="124" y="78" width="6" height="6" fill="#FF6424"/>
+    <rect x="112" y="84" width="6" height="6" fill="#FF6424"/>
+    <rect x="118" y="84" width="6" height="6" fill="#FFD447"/>
+    <rect x="124" y="84" width="6" height="6" fill="#FF6424"/>
+    <rect x="106" y="90" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="112" y="90" width="6" height="6" fill="#FFD447"/>
+    <rect x="118" y="90" width="6" height="6" fill="#FFD447"/>
+    <rect x="124" y="90" width="6" height="6" fill="#FFD447"/>
+    <rect x="130" y="90" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="100" y="96" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="106" y="96" width="6" height="6" fill="#FF6424"/>
+    <rect x="112" y="96" width="6" height="6" fill="#FF6424"/>
+    <rect x="118" y="96" width="6" height="6" fill="#FF6424"/>
+    <rect x="124" y="96" width="6" height="6" fill="#FF6424"/>
+    <rect x="130" y="96" width="6" height="6" fill="#FF6424"/>
+    <rect x="136" y="96" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="94" y="102" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="100" y="102" width="6" height="6" fill="#FF6424"/>
+    <rect x="106" y="102" width="6" height="6" fill="#FFA149"/>
+    <rect x="112" y="102" width="6" height="6" fill="#FF6424"/>
+    <rect x="118" y="102" width="6" height="6" fill="#FF6424"/>
+    <rect x="124" y="102" width="6" height="6" fill="#FF6424"/>
+    <rect x="130" y="102" width="6" height="6" fill="#FF6424"/>
+    <rect x="136" y="102" width="6" height="6" fill="#FF6424"/>
+    <rect x="142" y="102" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="88" y="108" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="94" y="108" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="100" y="108" width="6" height="6" fill="#FF6424"/>
+    <rect x="106" y="108" width="6" height="6" fill="#FFFFFF"/>
+    <rect x="112" y="108" width="6" height="6" fill="#0B0E1A"/>
+    <rect x="118" y="108" width="6" height="6" fill="#FF6424"/>
+    <rect x="124" y="108" width="6" height="6" fill="#FF6424"/>
+    <rect x="130" y="108" width="6" height="6" fill="#FFFFFF"/>
+    <rect x="136" y="108" width="6" height="6" fill="#0B0E1A"/>
+    <rect x="142" y="108" width="6" height="6" fill="#FF6424"/>
+    <rect x="148" y="108" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="88" y="114" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="94" y="114" width="6" height="6" fill="#FF6424"/>
+    <rect x="100" y="114" width="6" height="6" fill="#FF6424"/>
+    <rect x="106" y="114" width="6" height="6" fill="#FFFFFF"/>
+    <rect x="112" y="114" width="6" height="6" fill="#FFFFFF"/>
+    <rect x="118" y="114" width="6" height="6" fill="#FF6424"/>
+    <rect x="124" y="114" width="6" height="6" fill="#FF6424"/>
+    <rect x="130" y="114" width="6" height="6" fill="#FFFFFF"/>
+    <rect x="136" y="114" width="6" height="6" fill="#FFFFFF"/>
+    <rect x="142" y="114" width="6" height="6" fill="#FF6424"/>
+    <rect x="148" y="114" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="82" y="120" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="88" y="120" width="6" height="6" fill="#FF6424"/>
+    <rect x="94" y="120" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="100" y="120" width="6" height="6" fill="#FF6424"/>
+    <rect x="106" y="120" width="6" height="6" fill="#FF6424"/>
+    <rect x="112" y="120" width="6" height="6" fill="#FF6424"/>
+    <rect x="118" y="120" width="6" height="6" fill="#FF6424"/>
+    <rect x="124" y="120" width="6" height="6" fill="#FF6424"/>
+    <rect x="130" y="120" width="6" height="6" fill="#FF6424"/>
+    <rect x="136" y="120" width="6" height="6" fill="#FF6424"/>
+    <rect x="142" y="120" width="6" height="6" fill="#FF6424"/>
+    <rect x="148" y="120" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="76" y="126" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="82" y="126" width="6" height="6" fill="#FF6424"/>
+    <rect x="88" y="126" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="100" y="126" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="106" y="126" width="6" height="6" fill="#FF6424"/>
+    <rect x="112" y="126" width="6" height="6" fill="#FFE39C"/>
+    <rect x="118" y="126" width="6" height="6" fill="#FFE39C"/>
+    <rect x="124" y="126" width="6" height="6" fill="#FFE39C"/>
+    <rect x="130" y="126" width="6" height="6" fill="#FFE39C"/>
+    <rect x="136" y="126" width="6" height="6" fill="#FF6424"/>
+    <rect x="142" y="126" width="6" height="6" fill="#FF6424"/>
+    <rect x="148" y="126" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="76" y="132" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="82" y="132" width="6" height="6" fill="#FF6424"/>
+    <rect x="88" y="132" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="94" y="132" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="100" y="132" width="6" height="6" fill="#FF6424"/>
+    <rect x="106" y="132" width="6" height="6" fill="#FF6424"/>
+    <rect x="112" y="132" width="6" height="6" fill="#FFE39C"/>
+    <rect x="118" y="132" width="6" height="6" fill="#FFE39C"/>
+    <rect x="124" y="132" width="6" height="6" fill="#FFE39C"/>
+    <rect x="130" y="132" width="6" height="6" fill="#FFE39C"/>
+    <rect x="136" y="132" width="6" height="6" fill="#FF6424"/>
+    <rect x="142" y="132" width="6" height="6" fill="#FF6424"/>
+    <rect x="148" y="132" width="6" height="6" fill="#FF6424"/>
+    <rect x="154" y="132" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="82" y="138" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="88" y="138" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="94" y="138" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="100" y="138" width="6" height="6" fill="#FF6424"/>
+    <rect x="106" y="138" width="6" height="6" fill="#FF6424"/>
+    <rect x="112" y="138" width="6" height="6" fill="#FFE39C"/>
+    <rect x="118" y="138" width="6" height="6" fill="#FFE39C"/>
+    <rect x="124" y="138" width="6" height="6" fill="#FFE39C"/>
+    <rect x="130" y="138" width="6" height="6" fill="#FFE39C"/>
+    <rect x="136" y="138" width="6" height="6" fill="#FF6424"/>
+    <rect x="142" y="138" width="6" height="6" fill="#FF6424"/>
+    <rect x="148" y="138" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="88" y="144" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="94" y="144" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="100" y="144" width="6" height="6" fill="#FF6424"/>
+    <rect x="106" y="144" width="6" height="6" fill="#FF6424"/>
+    <rect x="112" y="144" width="6" height="6" fill="#FFE39C"/>
+    <rect x="118" y="144" width="6" height="6" fill="#FFE39C"/>
+    <rect x="124" y="144" width="6" height="6" fill="#FFE39C"/>
+    <rect x="130" y="144" width="6" height="6" fill="#FFE39C"/>
+    <rect x="136" y="144" width="6" height="6" fill="#FF6424"/>
+    <rect x="142" y="144" width="6" height="6" fill="#FF6424"/>
+    <rect x="148" y="144" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="94" y="150" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="100" y="150" width="6" height="6" fill="#FF6424"/>
+    <rect x="106" y="150" width="6" height="6" fill="#FF6424"/>
+    <rect x="112" y="150" width="6" height="6" fill="#FF6424"/>
+    <rect x="118" y="150" width="6" height="6" fill="#FF6424"/>
+    <rect x="124" y="150" width="6" height="6" fill="#FF6424"/>
+    <rect x="130" y="150" width="6" height="6" fill="#FF6424"/>
+    <rect x="136" y="150" width="6" height="6" fill="#FF6424"/>
+    <rect x="142" y="150" width="6" height="6" fill="#FF6424"/>
+    <rect x="148" y="150" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="100" y="156" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="106" y="156" width="6" height="6" fill="#A32E14"/>
+    <rect x="112" y="156" width="6" height="6" fill="#A32E14"/>
+    <rect x="118" y="156" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="130" y="156" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="136" y="156" width="6" height="6" fill="#A32E14"/>
+    <rect x="142" y="156" width="6" height="6" fill="#A32E14"/>
+    <rect x="148" y="156" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="100" y="162" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="106" y="162" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="112" y="162" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="136" y="162" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="142" y="162" width="6" height="6" fill="#2B0B0E"/>
+    <rect x="148" y="162" width="6" height="6" fill="#2B0B0E"/>
+  </g>
+
+  <!-- Top Hardware Pill Eyebrow -->
+  <rect x="258" y="38" width="346" height="26" rx="13" fill="#162140" stroke="#22D3EE" stroke-width="1.5" stroke-opacity="0.75"/>
+  <text x="431" y="55" text-anchor="middle" font-family="'Consolas','Courier New',monospace" font-size="13" font-weight="700" letter-spacing="1.4" fill="#22D3EE">M5STACK STOPWATCH &#x2022; 468&#xD7;468 AMOLED</text>
+
+  <!-- Main Wordmark: PIXELPOCKET -->
+  <text x="260" y="121" font-family="'Arial Black','Segoe UI',Impact,sans-serif" font-size="56" font-weight="900" letter-spacing="1.5" fill="#070B16" opacity="0.9">PIXELPOCKET</text>
+  <text x="256" y="117" font-family="'Arial Black','Segoe UI',Impact,sans-serif" font-size="56" font-weight="900" letter-spacing="1.5" fill="#F8FAFC">PIXELPOCKET</text>
+
+  <!-- Coloured Sub-wordmark: COLOUR -->
+  <text x="260" y="177" font-family="'Arial Black','Segoe UI',Impact,sans-serif" font-size="38" font-weight="900" letter-spacing="6" fill="#070B16" opacity="0.85">COLOUR</text>
+  <text x="257" y="174" font-family="'Arial Black','Segoe UI',Impact,sans-serif" font-size="38" font-weight="900" letter-spacing="6"><tspan fill="#FF5E5B">C</tspan><tspan fill="#FF9F1C">O</tspan><tspan fill="#FFC53D">L</tspan><tspan fill="#3DD97E">O</tspan><tspan fill="#22D3EE">U</tspan><tspan fill="#F778BA">R</tspan></text>
+
+  <!-- Prismatic Colour Spectrum Blocks & Tag -->
+  <rect x="516" y="152" width="30" height="12" rx="4" fill="#FF5E5B"/>
+  <rect x="554" y="152" width="30" height="12" rx="4" fill="#FF9F1C"/>
+  <rect x="592" y="152" width="30" height="12" rx="4" fill="#FFC53D"/>
+  <rect x="630" y="152" width="30" height="12" rx="4" fill="#3DD97E"/>
+  <rect x="668" y="152" width="30" height="12" rx="4" fill="#22D3EE"/>
+  <rect x="706" y="152" width="30" height="12" rx="4" fill="#A78BFA"/>
+  <text x="516" y="182" font-family="'Segoe UI','Trebuchet MS',sans-serif" font-size="12" font-weight="700" letter-spacing="2.2" fill="#9BB0D4">RETRO WRIST COMPANION</text>
+
+  <!-- Decorative Pixel Sparkles on Right Capsule Rim -->
+  <rect x="734" y="48" width="10" height="10" rx="2" fill="#FFC53D"/>
+  <rect x="754" y="64" width="7" height="7" rx="2" fill="#22D3EE"/>
+  <rect x="720" y="68" width="6" height="6" rx="1" fill="#F778BA"/>
+</svg>
