@@ -12,3 +12,7 @@ The root [README](../README.md) is the quick start. `AGENTS.md` and
 `.github/copilot-instructions.md` carry concise repository-specific rules for
 coding agents; keep the two instruction files synchronized when those rules
 change.
+
+The [project workflow](../04.%20Documentation/DEVELOPMENT.md) links the
+requirements, planning, module inventory, active test evidence, and release
+checklist. Start there when changing or qualifying the firmware.

@@ -1,0 +1,2 @@
+# The icon generator validates the generated header byte for byte.
+src/ui/ui_icons_data.h text eol=lf

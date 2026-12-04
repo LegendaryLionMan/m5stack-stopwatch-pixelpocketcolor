@@ -30,6 +30,24 @@ $scratchRoot = Join-Path ([IO.Path]::GetTempPath()) (
 $runA = Join-Path $scratchRoot "run-a"
 $runB = Join-Path $scratchRoot "run-b"
 
+function Get-Sha256 {
+    param([string]$Path)
+
+    $stream = [System.IO.File]::OpenRead($Path)
+    try {
+        $sha256 = [System.Security.Cryptography.SHA256]::Create()
+        try {
+            return [System.BitConverter]::ToString($sha256.ComputeHash($stream))
+        }
+        finally {
+            $sha256.Dispose()
+        }
+    }
+    finally {
+        $stream.Dispose()
+    }
+}
+
 try {
     Push-Location $root
     try {
@@ -91,8 +109,8 @@ try {
         $fileB = Join-Path $runB $name
         if ((Test-Path -LiteralPath $fileA) -and
             (Test-Path -LiteralPath $fileB)) {
-            $hashA = (Get-FileHash -LiteralPath $fileA -Algorithm SHA256).Hash
-            $hashB = (Get-FileHash -LiteralPath $fileB -Algorithm SHA256).Hash
+            $hashA = Get-Sha256 -Path $fileA
+            $hashB = Get-Sha256 -Path $fileB
             if ($hashA -ne $hashB) {
                 Write-Output "FAIL: Replayed screenshot differs: $name"
                 $mismatches++
@@ -117,8 +135,8 @@ try {
                 $mismatches++
             }
             elseif (Test-Path -LiteralPath $actual) {
-                $actualHash = (Get-FileHash -LiteralPath $actual -Algorithm SHA256).Hash
-                $referenceHash = (Get-FileHash -LiteralPath $reference -Algorithm SHA256).Hash
+                $actualHash = Get-Sha256 -Path $actual
+                $referenceHash = Get-Sha256 -Path $reference
                 if ($actualHash -ne $referenceHash) {
                     Write-Output "FAIL: Screenshot differs from reference: $name"
                     $mismatches++

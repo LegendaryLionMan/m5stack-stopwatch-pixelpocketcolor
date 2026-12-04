@@ -1,0 +1,34 @@
+{
+  "name": "PixelPocket Color",
+  "kind": "project",
+  "stage": "03",
+  "focus": "Confirm gameplay and save retention on the C152, and verify touch, buttons, USB setup, battery boot, AOD and wake.",
+  "template_revision": "10b3d2389829b0e2681ac37a5b864d1e43fa57af",
+  "quick_reference": "quick-reference.html",
+  "verification": [
+    {
+      "name": "Native tests and visual QA",
+      "scope": "host",
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "tools/qa_native.ps1"
+      ]
+    },
+    {
+      "name": "ESP32 production and bench builds",
+      "scope": "build",
+      "command": [
+        "pio",
+        "run",
+        "-e",
+        "m5stack-stopwatch",
+        "-e",
+        "m5stack-stopwatch-bench"
+      ]
+    }
+  ]
+}

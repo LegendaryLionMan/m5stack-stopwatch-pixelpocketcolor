@@ -7,9 +7,17 @@
 
 ## Project documentation
 
-Start with [README.md](README.md); see [docs/README.md](docs/README.md) for the
-architecture, development workflow, and new-project template guide, and
-[quick-reference.html](quick-reference.html) for the wearer QRC & USB Web Serial setup hub.
+Start project work with `python tools/project.py status`. Read the
+[requirements](00.%20Requirements/REQUIREMENTS.md), the active stage document,
+and the [latest verification evidence](03.%20Testing/TESTING.md). Keep
+`project-status.json` current. For debug work, start with the
+[issue register](03.%20Testing/BUG_REPORT.md) and record findings by ID.
+Use the [skill inventory](04.%20Documentation/SKILLS.md) for local procedures
+and the [release checklist](05.%20Go-Live/RELEASE.md) for firmware handoff.
+
+See [README.md](README.md) for the quick start, [docs/README.md](docs/README.md)
+for product documentation, and [quick-reference.html](quick-reference.html)
+for the owner controls and USB Web Serial setup hub.
 
 ## Target hardware
 

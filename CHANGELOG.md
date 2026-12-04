@@ -2,6 +2,18 @@
 
 All notable changes to PIXELPOCKET COLOR on M5Stack StopWatch are documented in this file.
 
+## [Unreleased]
+
+### Project workflow
+
+- Added lifecycle documents for requirements, planning, implementation,
+  testing, development and release, along with repository PR guidance.
+- Kept the generated icon header in LF format during Git checkout so Windows
+  native QA can compare it byte for byte (BUG-46).
+- Used .NET SHA-256 in native QA so the project verification command can compare
+  screenshots when its Windows PowerShell subprocess lacks `Get-FileHash`
+  (BUG-50).
+
 ## [2.0.0] - 2026-12-01
 
 ### Hardware, Power & Performance Architecture
