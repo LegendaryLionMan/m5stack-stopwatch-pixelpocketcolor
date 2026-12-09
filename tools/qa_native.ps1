@@ -1,13 +1,17 @@
 [CmdletBinding()]
 param(
-    [string]$OutputDir = "qa_screenshots",
+    [string]$OutputDir = "03. Testing/visual-references",
     [string]$Seed = "0x9e3779b9",
     [switch]$UpdateReferences
 )
 
 $ErrorActionPreference = "Stop"
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
-$exe = [IO.Path]::GetFullPath((Join-Path $root ".pio\build\native\program.exe"))
+$python = if ($env:PYTHON) { $env:PYTHON }
+          elseif (Get-Command python -ErrorAction SilentlyContinue) { "python" }
+          else { "python3" }
+$programName = if ($IsWindows -or $env:OS -eq "Windows_NT") { "program.exe" } else { "program" }
+$exe = [IO.Path]::GetFullPath((Join-Path $root (Join-Path ".pio/build/native" $programName)))
 $referenceDir = if ([IO.Path]::IsPathRooted($OutputDir)) {
     [IO.Path]::GetFullPath($OutputDir)
 }
@@ -152,8 +156,12 @@ try {
 
     Push-Location $root
     try {
-        & python tools\build_icons.py --check
+        & $python tools/build_icons.py --check
         if ($LASTEXITCODE -ne 0) { throw "Icon asset check failed." }
+        # Background, portrait and voice headers must match assets/raw
+        # (needs Pillow and ffmpeg on PATH, like the generator itself).
+        & $python tools/build_assets.py --check
+        if ($LASTEXITCODE -ne 0) { throw "Media asset check failed." }
     }
     finally {
         Pop-Location

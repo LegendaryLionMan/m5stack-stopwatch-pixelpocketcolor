@@ -1,27 +1,28 @@
-# AGENTS.md — M5Stack StopWatch Firmware
+# AGENTS.md — PIXELPOCKET COLOUR (M5Stack StopWatch)
 
-> Cross-agent mirror of [`.github/copilot-instructions.md`](.github/copilot-instructions.md).
-> Both files must be kept in sync. The `.github/copilot-instructions.md` copy is the
-> one auto-loaded by GitHub Copilot Chat; this root copy serves Claude Code, Codex,
-> Cursor and any other agent that reads `AGENTS.md` from the repository root.
+Single canonical agent guide for this repository. `CLAUDE.md`, `GEMINI.md`
+and `.github/copilot-instructions.md` are thin pointers to this file; never
+duplicate rule text there. This project was adopted into the
+[M5Stack StopWatch boilerplate](https://github.com/LegendaryLionMan/legendarylionman-m5stack-stopwatch-boilerplate)
+(lineage in `project-status.json`, contract in
+[BOILERPLATE-UPGRADES.md](04.%20Documentation/BOILERPLATE-UPGRADES.md)).
 
-## Project documentation
+## Project workflow
 
-Start project work with `python tools/project.py status`. Read the
-[requirements](00.%20Requirements/REQUIREMENTS.md), the active stage document,
-and the [latest verification evidence](03.%20Testing/TESTING.md). Keep
-`project-status.json` current. For debug work, start with the
-[issue register](03.%20Testing/BUG_REPORT.md) and record findings by ID.
-Use the [skill inventory](04.%20Documentation/SKILLS.md) for local procedures
-and the [release checklist](05.%20Go-Live/RELEASE.md) for firmware handoff.
-
-See [README.md](README.md) for the quick start, [docs/README.md](docs/README.md)
-for product documentation, and [quick-reference.html](quick-reference.html)
-for the owner controls and USB Web Serial setup hub.
+- Start with `python tools/project.py status` and `python tools/project.py doctor`. Read the [requirements](00.%20Requirements/REQUIREMENTS.md), the active stage document and the [latest verification evidence](03.%20Testing/TESTING.md). Keep `project-status.json` current as the focus changes.
+- Treat this file and [STRUCTURE-POLICY.md](04.%20Documentation/STRUCTURE-POLICY.md) as the source of truth. Keep the repository root tidy: no stray reports, duplicate plans, temp scripts, logs, backups or ad-hoc PNGs at root (enforced by `03. Testing/host/test_hygiene.py`).
+- Start each change on a branch from the latest `origin/main` (`git config --local core.hooksPath .githooks` blocks direct pushes to `main`), push only the work branch and merge through a pull request after verification. See [GIT-WORKFLOW.md](04.%20Documentation/GIT-WORKFLOW.md).
+- For a debug session read the [issue register](03.%20Testing/BUG_REPORT.md) first. Update findings by ID with evidence and revision.
+- Update requirements when user-visible behaviour changes; refer to the stable requirement IDs (`PPC-…`) in plans, tests and PRs.
+- Use [stopwatch-project](.agents/skills/stopwatch-project/SKILL.md), [maintain-project-docs](.agents/skills/maintain-project-docs/SKILL.md) and [boilerplate-upgrade](.agents/skills/boilerplate-upgrade/SKILL.md); the [skill inventory](04.%20Documentation/SKILLS.md) routes the rest. Keep `.agents/skills/` and `.github/skills/` byte-for-byte identical.
+- `README.md` opens with `04. Documentation/header-banner.png` (render with `python tools/render_branding.py` from `tools/branding.json`). The 6-shot `qa_screenshots/` gallery is rebuilt with `python tools/make_gallery.py` from the simulator references; keep the `tools/branding.json` version, README release badge and top `CHANGELOG.md` heading identical.
+- Check the boilerplate version with `python tools/project.py version`; apply upstream changes with `python tools/project.py upgrade --check / --plan / --apply`. `tools/project.py` carries a marked *derived-project extension* (this project's own verification list replaces the template firmware checks); keep it when merging upgrades.
+- Run `python tools/project.py verify --native-only` for shared-logic changes and `python tools/project.py verify` before a firmware handoff; run `python tools/security_audit.py` before committing. Record flash, USB, touch, battery and peripheral evidence only when observed on the physical watch.
+- Update `README.md`, `CHANGELOG.md` and matching docs/skills in the same change as behaviour. Keep secrets, simulator saves and build output out of Git.
 
 ## Target hardware
 
-M5Stack **StopWatch** (round sports watch):
+M5Stack **StopWatch C152** (round sports watch):
 
 | Component | Detail |
 |---|---|
@@ -56,17 +57,23 @@ with no error in the serial log. Never remove this flag from
 - Never add the standalone `M5PM1` or `M5IOE1` libraries to `lib_deps`. Those packages
   redefine symbols already provided by `M5Unified` and trigger duplicate-symbol link errors.
 - Keep CPU floor at `>= 80 MHz` (never `40 MHz`) and never call `esp_light_sleep_start()`
-  when USB VBUS (`>= 4000 mV`) is present or charging.
+  when USB VBUS (`>= 4000 mV`) is present, charging, or unreadable.
 
 ### 3. Strict code separation
 
+All firmware lives under `02. Implementation/firmware/`:
+
 ```
-src/
-├── app/           ← WatchApp lifecycle, DeviceConfig JSON, 24-entry LogRing (zero hardware/LVGL)
-├── game/          ← pure C++ Tamagotchi engine, species, procedural sprite, minigames
-├── ui/            ← pure LVGL v9 + plain C++ structs. ZERO ESP32/Arduino headers.
-├── hw/            ← M5Unified/M5IOE1/M5PM1/BMI270/RX8130CE/WebSerial drivers & SDL2 native HAL
-└── main_native.cpp / main_esp32.cpp
+02. Implementation/firmware/
+├── src/
+│   ├── app/     ← WatchApp lifecycle, DeviceConfig JSON, 24-entry LogRing (zero hardware/LVGL)
+│   ├── game/    ← pure C++ Tamagotchi engine, species, procedural sprite, minigames
+│   ├── ui/      ← pure LVGL v9 + plain C++ structs. ZERO ESP32/Arduino headers.
+│   ├── hw/      ← M5Unified/M5IOE1/M5PM1/BMI270/RX8130CE/WebSerial drivers & SDL2 native HAL
+│   ├── assets/  ← generated by tools/build_assets.py (never hand-edit)
+│   └── main_native.cpp / main_esp32.cpp
+├── include/     ← lv_conf.h per target (native/, esp32/) and perf_bench.h
+└── assets/raw/  ← source images and audio for tools/build_assets.py
 ```
 
 * `src/app/**` and `src/game/**` are pure C++ (no LVGL, ESP32, Arduino, or SDL2).
@@ -94,12 +101,15 @@ pio run -e native                              # build the SDL2 simulator
 powershell -ExecutionPolicy Bypass -File tools\qa_native.ps1
 ```
 
+The native build takes SDL2 flags from `pkg-config` (MSYS2 UCRT64 on Windows,
+`libsdl2-dev` on Linux CI).
+
 ### 6. USB-C flashing procedure & benchmarking
 
 1. Plug in the USB-C data cable.
-2. **Hold the power button for ~2 seconds** until the internal **green LED turns on**.
-3. Release the button — the chip is now in download mode.
-4. Run `pio run -e m5stack-stopwatch -t upload`.
+2. If the upload does not start on its own, **hold the power button for ~2 seconds**
+   until the internal **green LED turns on**, release it (download mode) and retry.
+3. Run `pio run -e m5stack-stopwatch -t upload`.
 
 For microsecond profiling on physical hardware:
 
@@ -121,11 +131,14 @@ static constexpr lv_coord_t kRimRadius   = 224;   // outer rim arc radius
 ## Useful commands
 
 ```powershell
+python tools/project.py verify --native-only
+python tools/project.py verify
 pio run -e native
 powershell -ExecutionPolicy Bypass -File tools\qa_native.ps1
 powershell -ExecutionPolicy Bypass -File tools\qa_native.ps1 -UpdateReferences
-python tools\build_assets.py
+python tools\build_assets.py            # add --check to verify only
 python tools\build_icons.py --check
+python tools\make_gallery.py
 pio run -e m5stack-stopwatch
 pio run -e m5stack-stopwatch-bench
 pio device monitor -e m5stack-stopwatch

@@ -1,8 +1,8 @@
 # PixelPocket Colour release checklist
 
-Current product version **2.0.0** is recorded in the [changelog](../CHANGELOG.md).
+Current product version **2.1.0** is recorded in the [changelog](../CHANGELOG.md).
 The independent save schema is defined by `kSaveVersion` in
-[game_types.h](../src/game/game_types.h).
+[game_types.h](../02.%20Implementation/firmware/src/game/game_types.h).
 
 - [ ] Select the release revision and version. Update the changelog for accepted
   behavior and ensure release metadata agrees.

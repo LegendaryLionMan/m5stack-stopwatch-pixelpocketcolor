@@ -1,13 +1,18 @@
 ---
 name: stopwatch-project
-description: Kick off or debug this M5Stack StopWatch app, move it between lifecycle stages, record verification evidence, or prepare its next release.
+description: Kick off or debug an M5Stack StopWatch app, move it between lifecycle stages, record verification evidence, or prepare its firmware for GitHub and release.
 ---
 
 # StopWatch project workflow
 
-1. Run `python tools/project.py status` from the repository root. Read the [requirements](../../../00.%20Requirements/REQUIREMENTS.md), the stage document named by the command, and the latest [test evidence](../../../03.%20Testing/TESTING.md).
-2. Use stable requirement IDs to connect decisions, changes, and tests. Record decisions in the [plan](../../../01.%20Planning/PLAN.md) and unaccepted ideas in the [backlog](../../../01.%20Planning/IDEAS.md).
-3. Follow the app's [development notes](../../../04.%20Documentation/DEVELOPMENT.md) and [skill inventory](../../../04.%20Documentation/SKILLS.md). Keep board-specific details, setup transports, and build targets in those notes. Preserve existing app behavior and keep owner instructions in sync.
-4. Run `python tools/project.py verify --native-only` for host checks and `python tools/project.py verify` for the configured builds. Use the [test matrix](../../../03.%20Testing/TESTING.md) for manual steps that cannot run from a script. Record the revision, setup, command, and result. Distinguish compilation, simulation, and physical acceptance.
-5. Open the [bug report](../../../03.%20Testing/BUG_REPORT.md) before reproducing a defect. Update the existing case and active index, attach evidence, and leave the next check.
-6. Update `project-status.json` when the stage or focus changes. Use the app's [release checklist](../../../05.%20Go-Live/RELEASE.md) to choose a version and prepare artifacts. Inspect Git status before committing. Keep machine-local configuration, credentials, and generated output outside Git.
+1. Run `python tools/project.py status` and `python tools/project.py doctor` at the repository root. Read [requirements](../../../00.%20Requirements/REQUIREMENTS.md) and the stage document shown by the command.
+   - If the repository was just created via GitHub **Use this template**, initialize it in place with `python tools/project.py init "<Name>"` (or create a standalone checkout from this repo with `python tools/project.py new "<Name>" <dest>`). Both record `boilerplate` lineage in `project-status.json`, reset logs/changelog, customize `tools/branding.json` + `README.md`, and re-render `04. Documentation/header-banner.png` (opt-out with `--skip-banner`).
+   - For a new product, record its target hardware, smallest testable user flow, peripherals, and what is still undecided. Default `LICENSE` is MIT; if the project uses another license, state it explicitly and replace `LICENSE` at creation.
+   - Before changing files, start a work branch from the latest `origin/main`. Follow the [Git workflow](../../../04.%20Documentation/GIT-WORKFLOW.md) and [structure policy](../../../04.%20Documentation/STRUCTURE-POLICY.md) to keep the root spotless.
+2. Use requirement IDs to connect planned work, code changes, and test evidence. Update [the plan](../../../01.%20Planning/PLAN.md) when a decision changes. Keep exploratory product ideas and criteria for promotion in [the ideas backlog](../../../01.%20Planning/IDEAS.md).
+3. For firmware work, use [the board notes](../../../04.%20Documentation/DEVELOPMENT.md). Extend the platform adapter for hardware-specific behavior and keep domain logic runnable with injected time or data.
+4. Run the matching native and firmware checks plus `python tools/security_audit.py`, `python tools/render_branding.py` (when banner metadata changes), and `python tools/qa_capture.py`. Use [the verification matrix](../../../03.%20Testing/TESTING.md) to capture host, compile, flashed-device, and user acceptance evidence. Reproduce peripheral, power, or transport behavior on the setup that will ship.
+5. Update the stage and current focus in `project-status.json` when the work moves, and apply `maintain-project-docs` to sync `README.md`, `CHANGELOG.md`, banner/QA screenshots, and byte-identical skills (`.agents/skills/` ↔ `.github/skills/`). Use `boilerplate-upgrade` to check or apply upstream boilerplate updates. For GitHub and distribution, use [the release checklist](../../../05.%20Go-Live/RELEASE.md).
+
+For debugging, open [the bug report](../../../03.%20Testing/BUG_REPORT.md) before reproducing a finding. Keep its case and active index in sync, and finish with evidence and the next actionable step.
+

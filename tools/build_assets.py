@@ -2,8 +2,8 @@
 # ---------------------------------------------------------------------------
 #  build_assets.py — PIXELPOCKET COLOR asset compiler
 #
-#  Converts the mmx-generated media in assets/raw/ into LVGL v9 ready C
-#  headers under src/assets/:
+#  Converts the mmx-generated media in 02. Implementation/firmware/assets/raw/ into LVGL v9
+#  ready C headers under 02. Implementation/firmware/src/assets/:
 #
 #    assets/raw/images/bg_*.png    ->  src/assets/img_bg.h
 #                                     233x233 RGB565 (little endian, no swap)
@@ -28,7 +28,8 @@
 #  `lv_image_dsc_t` / PCM descriptor so the UI layer only has to reference
 #  them.
 #
-#  Usage:  python tools/build_assets.py [--raw assets/raw] [--out src/assets]
+#  Usage:  python tools/build_assets.py [--raw <dir>] [--out <dir>]
+#          (paths default to the firmware folder; --check verifies only)
 # ---------------------------------------------------------------------------
 from __future__ import annotations
 
@@ -321,7 +322,7 @@ WARN_PRAGMA_POP = (
 # --------------------------------------------------------------------------
 # Backgrounds
 # --------------------------------------------------------------------------
-def build_backgrounds(raw_dir: str, out_dir: str) -> tuple[int, dict]:
+def build_backgrounds(raw_dir: str, missing: list) -> tuple[int, dict, str]:
     src_dir = os.path.join(raw_dir, "images")
     total = 0
     sizes: dict = {}
@@ -346,7 +347,7 @@ def build_backgrounds(raw_dir: str, out_dir: str) -> tuple[int, dict]:
     for fname, sym in BACKGROUNDS:
         path = os.path.join(src_dir, f"{fname}.png")
         if not os.path.exists(path):
-            print(f"  ! missing {path} - skipped")
+            missing.append(path)
             continue
         with Image.open(path) as im:
             rgb = im.convert("RGB")
@@ -373,15 +374,13 @@ def build_backgrounds(raw_dir: str, out_dir: str) -> tuple[int, dict]:
     parts.append("#endif  // " + guard("img_bg"))
     parts.append("")
 
-    with open(os.path.join(out_dir, "img_bg.h"), "w", encoding="utf-8") as fh:
-        fh.write("\n".join(parts))
-    return total, sizes
+    return total, sizes, "\n".join(parts)
 
 
 # --------------------------------------------------------------------------
 # Portraits
 # --------------------------------------------------------------------------
-def build_portraits(raw_dir: str, out_dir: str) -> tuple[int, dict]:
+def build_portraits(raw_dir: str, missing: list) -> tuple[int, dict, str]:
     src_dir = os.path.join(raw_dir, "images")
     total = 0
     sizes: dict = {}
@@ -406,7 +405,7 @@ def build_portraits(raw_dir: str, out_dir: str) -> tuple[int, dict]:
     for sp in SPECIES:
         path = os.path.join(src_dir, f"pet_{sp}.png")
         if not os.path.exists(path):
-            print(f"  ! missing {path} - skipped")
+            missing.append(path)
             continue
         with Image.open(path) as im:
             rgba = extract_clean_portrait(im, PORTRAIT_SIZE)
@@ -431,9 +430,7 @@ def build_portraits(raw_dir: str, out_dir: str) -> tuple[int, dict]:
     parts.append("#endif  // " + guard("img_portraits"))
     parts.append("")
 
-    with open(os.path.join(out_dir, "img_portraits.h"), "w", encoding="utf-8") as fh:
-        fh.write("\n".join(parts))
-    return total, sizes
+    return total, sizes, "\n".join(parts)
 
 
 # --------------------------------------------------------------------------
@@ -484,7 +481,7 @@ def trim_and_normalise(pcm: bytes) -> bytes:
     return bytes(out)
 
 
-def build_voice(raw_dir: str, out_dir: str) -> tuple[int, dict]:
+def build_voice(raw_dir: str, missing: list) -> tuple[int, dict, str]:
     src_dir = os.path.join(raw_dir, "audio")
     total = 0
     sizes: dict = {}
@@ -514,11 +511,11 @@ def build_voice(raw_dir: str, out_dir: str) -> tuple[int, dict]:
     for clip in VOICE_CLIPS:
         path = os.path.join(src_dir, f"sfx_{clip}.mp3")
         if not os.path.exists(path):
-            print(f"  ! missing {path} - skipped")
+            missing.append(path)
             continue
         pcm = trim_and_normalise(decode_mp3(path))
         if not pcm:
-            print(f"  ! {path} decoded to silence - skipped")
+            missing.append(f"{path} (decoded to silence)")
             continue
         total += len(pcm)
         sizes[f"sfx_{clip}"] = len(pcm)
@@ -534,38 +531,72 @@ def build_voice(raw_dir: str, out_dir: str) -> tuple[int, dict]:
     parts.append("#endif  // " + guard("sfx_voice"))
     parts.append("")
 
-    with open(os.path.join(out_dir, "sfx_voice.h"), "w", encoding="utf-8") as fh:
-        fh.write("\n".join(parts))
-    return total, sizes
+    return total, sizes, "\n".join(parts)
 
 
 # --------------------------------------------------------------------------
 # Entry point
 # --------------------------------------------------------------------------
+def read_normalised(path: str) -> str | None:
+    """File text with CRLF folded to LF (git may check headers out as CRLF)."""
+    if not os.path.exists(path):
+        return None
+    with open(path, "r", encoding="utf-8", newline="") as fh:
+        return fh.read().replace("\r\n", "\n")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="PIXELPOCKET COLOR asset compiler")
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    ap.add_argument("--raw", default=os.path.join(root, "assets", "raw"))
-    ap.add_argument("--out", default=os.path.join(root, "src", "assets"))
+    firmware = os.path.join(root, "02. Implementation", "firmware")
+    ap.add_argument("--raw", default=os.path.join(firmware, "assets", "raw"))
+    ap.add_argument("--out", default=os.path.join(firmware, "src", "assets"))
+    ap.add_argument("--check", action="store_true",
+                    help="verify the headers in --out match the raw media; write nothing")
     args = ap.parse_args()
 
+    print("=" * 66)
+    print(" PIXELPOCKET COLOR - asset compiler" + (" (check)" if args.check else ""))
+    print("=" * 66)
+
+    # Build every header in memory first.  A missing input used to be skipped
+    # while the header was still overwritten without its symbols, which broke
+    # the next firmware build although this tool reported success.
+    missing: list = []
+    bg_total, bg_sizes, bg_text = build_backgrounds(args.raw, missing)
+    pt_total, pt_sizes, pt_text = build_portraits(args.raw, missing)
+    vo_total, vo_sizes, vo_text = build_voice(args.raw, missing)
+    if missing:
+        print("  FAIL: raw media missing or unusable; no header was written:")
+        for path in missing:
+            print(f"      {path}")
+        return 1
+
+    outputs = {"img_bg.h": bg_text, "img_portraits.h": pt_text, "sfx_voice.h": vo_text}
+
+    if args.check:
+        stale = [name for name, text in outputs.items()
+                 if read_normalised(os.path.join(args.out, name)) != text]
+        if stale:
+            for name in stale:
+                print(f"  FAIL: {os.path.join(args.out, name)} is out of date "
+                      "(run: python tools/build_assets.py)")
+            return 1
+        for name in outputs:
+            print(f"  OK: {os.path.join(args.out, name)} is up to date")
+        return 0
+
     os.makedirs(args.out, exist_ok=True)
+    for name, text in outputs.items():
+        with open(os.path.join(args.out, name), "w", encoding="utf-8") as fh:
+            fh.write(text)
 
-    print("=" * 66)
-    print(" PIXELPOCKET COLOR - asset compiler")
-    print("=" * 66)
-
-    bg_total, bg_sizes = build_backgrounds(args.raw, args.out)
     print(f"  backgrounds : {len(bg_sizes)} files, {bg_total:>8,} bytes")
     for k, v in sorted(bg_sizes.items()):
         print(f"      {k:<20} {v:>8,}")
-
-    pt_total, pt_sizes = build_portraits(args.raw, args.out)
     print(f"  portraits   : {len(pt_sizes)} files, {pt_total:>8,} bytes")
     for k, v in sorted(pt_sizes.items()):
         print(f"      {k:<20} {v:>8,}")
-
-    vo_total, vo_sizes = build_voice(args.raw, args.out)
     print(f"  voice clips : {len(vo_sizes)} files, {vo_total:>8,} bytes")
     for k, v in sorted(vo_sizes.items()):
         print(f"      {k:<20} {v:>8,}")

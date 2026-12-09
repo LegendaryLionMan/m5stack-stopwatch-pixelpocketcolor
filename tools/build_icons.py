@@ -5,7 +5,7 @@
 #  Turns the hand drawn 32x32 pixel-art icons below into an LVGL v9 ready C
 #  header:
 #
-#    src/ui/ui_icons_data.h   24 icons, ARGB8888, memory order B,G,R,A
+#    src/ui/ui_icons_data.h   24 icons, planar RGB565A8
 #
 #  Every icon is described by 32 rows of 32 characters:
 #
@@ -14,8 +14,10 @@
 #    '2'  shade colour (lighter / shifted main colour)
 #    '3'  dark colour (darkened main colour, used as the 1px outline)
 #
-#  LVGL's lv_color32_t is { blue, green, red, alpha }, so the bytes in memory
-#  are B, G, R, A - *not* A, R, G, B.
+#  Each icon is planar RGB565A8 (LV_COLOR_FORMAT_RGB565A8): a little-endian
+#  RGB565 plane (stride 32 * 2 = 64 bytes) followed by a 1-byte-per-pixel A8
+#  alpha plane, 3072 bytes per icon.  Do not switch this to ARGB8888: the
+#  descriptors, the trimmed LVGL draw codecs and the flash budget assume it.
 #
 #  The generated header keeps the exact top level shape of the other generated
 #  asset headers (src/assets/img_portraits.h): the pixel arrays are `static
@@ -1116,7 +1118,7 @@ def build_header(icons):
 def main():
     ap = argparse.ArgumentParser(description="PIXELPOCKET COLOR icon compiler")
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    ap.add_argument("--out", default=os.path.join(root, "src", "ui"))
+    ap.add_argument("--out", default=os.path.join(root, "02. Implementation", "firmware", "src", "ui"))
     ap.add_argument("--check", action="store_true",
                     help="regenerate in memory and compare with the file on disk")
     args = ap.parse_args()

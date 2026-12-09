@@ -1,85 +1,102 @@
 <p align="center">
-  <img src="assets/logo.svg" width="760" alt="PIXELPOCKET COLOUR logo" />
+  <img src="04.%20Documentation/header-banner.png" alt="PIXELPOCKET COLOUR — Retro 8-Bit Virtual Pet for the 468×468 Round AMOLED" width="100%">
 </p>
 
 <h1 align="center">PIXELPOCKET COLOUR</h1>
 
 <p align="center">
-  <strong>An LVGL v9 retro colour virtual-pet firmware for the M5Stack StopWatch (468&times;468 round AMOLED) with a cycle-accurate SDL2 PC simulator.</strong>
+  An LVGL 9.6 retro colour <strong>virtual pet</strong> for the <strong>M5Stack StopWatch C152 (ESP32-S3R8 · 468×468 round AMOLED)</strong>: ten hatchable species with branching evolutions, three round mini-games, step-powered care, a burn-in-safe Always-On Display, a USB Web Serial setup companion, and an SDL2 PC simulator with pixel-exact QA.
 </p>
 
 <p align="center">
-  <img alt="Target" src="https://img.shields.io/badge/M5Stack-StopWatch-22D3EE?style=for-the-badge" />
-  <img alt="MCU" src="https://img.shields.io/badge/ESP32--S3R8-8MB%20OPI%20PSRAM-FFC53D?style=for-the-badge" />
-  <img alt="UI" src="https://img.shields.io/badge/LVGL-v9.6%20(468%C3%97468%20AMOLED)-3DD97E?style=for-the-badge" />
-  <img alt="Simulator" src="https://img.shields.io/badge/Simulator-SDL2%20Native%20QA-F778BA?style=for-the-badge" />
+  <a href="https://github.com/LegendaryLionMan/m5stack-stopwatch-pixelpocketcolor/releases/tag/v2.1.0"><img src="https://img.shields.io/badge/release-v2.1.0-f0c53c?style=for-the-badge" alt="Release v2.1.0"></a>
+  <a href="https://github.com/LegendaryLionMan/m5stack-stopwatch-pixelpocketcolor/actions/workflows/verify.yml"><img src="https://img.shields.io/github/actions/workflow/status/LegendaryLionMan/m5stack-stopwatch-pixelpocketcolor/verify.yml?branch=main&label=CI%20verify&style=for-the-badge" alt="CI Verify Status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-38bdf8?style=for-the-badge" alt="MIT License"></a>
+  <img src="https://img.shields.io/badge/hardware-M5Stack%20StopWatch%20(ESP32--S3)-0f1b2e?style=for-the-badge" alt="M5Stack StopWatch ESP32-S3">
+  <img src="https://img.shields.io/badge/UI-LVGL%209.6-137f8e?style=for-the-badge" alt="LVGL 9.6">
+  <img src="https://img.shields.io/badge/build-PlatformIO-4ade80?style=for-the-badge" alt="PlatformIO">
+</p>
+
+<p align="center">
+  <a href="#visual-preview">Visual Preview</a> ·
+  <a href="#highlights">Highlights</a> ·
+  <a href="#controls--navigation">Controls</a> ·
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#project-map">Project Map</a> ·
+  <a href="#boilerplate-lineage">Boilerplate Lineage</a>
 </p>
 
 ---
 
-## Screenshots
+## Visual Preview
 
-| Title &amp; Egg Selector | Day Habitat Stage | Minigame (Berry Catch) |
-| :---: | :---: | :---: |
-| <img src="qa_screenshots/01_title_eggs.png" width="230" alt="Title egg carousel" /> | <img src="qa_screenshots/02_stage_day.png" width="230" alt="Day stage UI" /> | <img src="qa_screenshots/04_minigame.png" width="230" alt="Berry Catch mini-game" /> |
+Round captures come from the deterministic simulator references in
+[`03. Testing/visual-references/`](03.%20Testing/visual-references/) (rebuilt with
+`python tools/make_gallery.py`); the owner pages are captured in headless Chrome/Edge.
 
-| Stats &amp; Circular Trophy Dex | Lv.100 Legend Evolution | Interactive Big Hug &amp; AOD |
+| Home Habitat (`468×468` Round RGBA) | Berry Catch Mini-Game | Always-On Display |
 | :---: | :---: | :---: |
-| <img src="qa_screenshots/06_stats_dex.png" width="230" alt="Stats and circular trophy dex" /> | <img src="qa_screenshots/05_evolution_lv100.png" width="230" alt="Legend evolution cinematic" /> | <img src="qa_screenshots/07_pet_hug.png" width="230" alt="Big hug interaction" /> |
+| <img src="qa_screenshots/01_watch_idle.png" width="210" alt="Day habitat stage"> | <img src="qa_screenshots/02_watch_running.png" width="210" alt="Berry Catch mini-game"> | <img src="qa_screenshots/03_watch_paused.png" width="210" alt="Burn-in-safe Always-On Display"> |
+| **STAGE**: pet dome, XP (left) and care (right) rim arcs, vital pills and curved action dock. | **PLAY**: catch berries, dodge skulls; A / B or drag to move, A + B to leave. | **AOD**: pure `#000000` clock that drifts every minute to protect the AMOLED. |
+
+| Printable Quick Reference (`1120×850`) | Setup Companion · Mobile (`390×844`) | Setup Companion · Desktop (`1280×800`) |
+| :---: | :---: | :---: |
+| <img src="qa_screenshots/04_quick_reference.png" width="260" alt="Printable owner quick reference"> | <img src="qa_screenshots/05_companion_mobile.png" width="165" alt="Mobile setup companion"> | <img src="qa_screenshots/06_companion_desktop.png" width="260" alt="Desktop setup companion"> |
+| **OWNER CARD**: offline dial map, controls, species table and USB notes. | **MOBILE COMPANION**: clock sync, timers and live telemetry. | **DESKTOP COMPANION**: Web Serial setup, care actions and the device log ring. |
 
 ---
 
 ## Highlights
 
-- **Designed for the 468&times;468 circular CO5300 AMOLED screen**: circular cosmic title portal, translucent pet habitat dome (`160&times;160` crisp 5&times; pixel sprite), curved top HUD pill, outer XP (left cyan) &amp; Care Score (right green) rim arcs, curved `52&times;52` bottom radial dock, circular Memory pods, rounded Berry Catch arena, and a burn-in-safe `#000000` Always-On Display clock.
-- **10 unique PixelPocket companions** (`Pyrobit`, `Aquapup`, `Leafkin`, `Voltkit`, `Ghosted`, `Mechapod`, `Starling`, `Slimey`, `Draclet`, `Pebblex`) — each with branching Heroic / Chaotic Lv.15 evolutions and unique Lv.100 Legend forms.
-- **3 playable mini-games** (`Berry Catch`, `Pixel Timing Strike`, `Retro Memory`) with persistent high scores, XP, and coins.
-- **Hardware watch integrations**: 6-axis IMU step counting &amp; shake-to-clean (`BMI270`), ES8311 I&sup2;S voice clips &amp; chiptune SFX, hardware RTC (`RX8130CE`) time sync, M5IOE1 panel rails, M5PM1 power management, and a browser USB Web Serial configuration &amp; telemetry hub in [quick-reference.html](quick-reference.html).
-- **Strict portable architecture**: game logic (`src/game`), app lifecycle (`src/app`), and LVGL UI (`src/ui`) compile cleanly on both ESP32-S3 and the Windows/SDL2 simulator (`[env:native]`).
+- **Designed for the 468×468 circular CO5300 AMOLED**: cosmic title portal, translucent pet habitat dome (`160×160` crisp 5× pixel sprite), curved top HUD pill, XP (left) and Care Score (right) rim arcs, curved bottom dock, circular Memory pods, rounded Berry Catch arena, and a burn-in-safe Always-On Display.
+- **10 companions** (`Pyrobit`, `Aquapup`, `Leafkin`, `Voltkit`, `Ghosted`, `Mechapod`, `Starling`, `Slimey`, `Draclet`, `Pebblex`), each with a passive perk, Heroic / Chaotic Lv.15 branches and a Lv.100 Legend form.
+- **3 mini-games** (`Berry Catch`, `Timing Strike`, `Retro Memory`) with high scores, XP and coins for the Shop.
+- **Watch integrations**: BMI270 step counting, shake-to-clean and raise-to-wake; ES8311 voice clips and chiptunes; RX8130CE RTC; M5IOE1 panel rails and haptics; M5PM1 power telemetry; two-slot NVS saves with CRC and backup recovery; 3-strike Safe Mode and core-dump reporting.
+- **Portable architecture**: game (`game/`), app model (`app/`) and LVGL UI (`ui/`) compile unchanged for the ESP32-S3 and the SDL2 simulator (`[env:native]`).
 
 ---
 
-## Controls &amp; Navigation
+## Controls & Navigation
 
-| Input | Stage | Menus (`Feed` / `Play` / `Stats` / `Settings`) | Mini-Games |
+| Input | Stage | Menus | Mini-Games |
 |---|---|---|---|
-| **Left Button (`BtnA` · GPIO 2)** | Press: Open **More** | Press: Next row / Page Stats | Berry Catch: Left (`Hold` moves) &bull; Memory: Next pod |
-| **Right Button (`BtnB` · GPIO 1)** | Press: Favorite Treat | Press: Pick / Toggle row | Berry Catch: Right &bull; Timing: Strike &bull; Memory: Tap pad |
-| **Exit / Back Gesture** | Hold A: Cycle wake / Back | **Hold A**: Go back | **Hold A**, **Hold B**, **A + B** (Berry Catch), or top-left **&lt;** button |
-| **Touchscreen (`CST820`)** | Tap pet (love), Hold pet (hug), Tap `52&times;52` dock | Tap pill rows, `<` Back button, brightness slider | Drag Berry arena, tap below HUD to Strike, tap Memory pods |
-| **IMU Motion (`BMI270`)** | Walk to hatch &amp; earn coins; Shake wrist to clean mess | &mdash; | &mdash; |
+| **Left button (`BtnA`, GPIO 2)** | Tap: open **More** | Tap: next row / page | Berry Catch: left · Memory: next pod |
+| **Right button (`BtnB`, GPIO 1)** | Press: favourite treat | Press: pick / toggle | Berry Catch: right · Timing: strike · Memory: tap pad |
+| **Back** | — | **Hold A (~0.4 s)** | Hold A, hold B, **A + B** (Berry Catch) or the top-left **&lt;** |
+| **Touch (`CST820`)** | Tap pet (love), hold pet (hug), tap the dock | Tap rows, `<` back, brightness slider | Drag the arena, tap to strike, tap pods |
+| **Motion (`BMI270`)** | Walk to hatch and earn coins; shake to clean | — | — |
+
+The first press while the screen is dimmed or asleep only wakes the watch.
 
 ---
 
-## Get Started
-
-### Requirements
-
-- [PlatformIO Core](https://platformio.org/)
-- Python 3 (plus Pillow for regenerating assets / screenshots and PySerial for hardware benchmarks)
-- SDL2 development libraries matching the paths in [`platformio.ini`](platformio.ini)
-
-### Build, Simulate &amp; Run Automated QA
+## Quick Start
 
 ```powershell
-pio run -e native                              # Build the Windows SDL2 simulator
-.\.pio\build\native\program.exe                # Launch interactive 468x468 circular preview ('O' toggles AOD)
+# Repository health, skill parity, security audit and host tests
+python tools/project.py doctor
+python tools/security_audit.py
+python -B -m unittest discover -s "03. Testing/host"
+
+# Simulator: build, run (O toggles AOD, H hugs) and full native QA
+pio run -e native
+.\.pio\build\native\program.exe
 powershell -ExecutionPolicy Bypass -File tools\qa_native.ps1
+
+# Everything above plus the ESP32-S3 production and bench builds
+python tools/project.py verify
 ```
 
-### Build &amp; Flash the M5Stack StopWatch
+> [!IMPORTANT]
+> Keep `board_build.arduino.memory_type = qio_opi` in `[env:m5stack-stopwatch]`. The StopWatch uses 8 MB OPI PSRAM; quad-SPI timings leave the AMOLED black.
 
-> **Hard requirement**: Keep `board_build.arduino.memory_type = qio_opi` in `[env:m5stack-stopwatch]` inside [`platformio.ini`](platformio.ini). The StopWatch uses 8 MB OPI (Octal) PSRAM; quad-SPI timings will leave the AMOLED screen black.
-
-1. Plug the M5Stack StopWatch into USB-C.
-2. **Hold the power button for ~2 seconds** until the internal **green LED turns on**, then release to enter download mode.
-3. Build and upload firmware:
+Flash the watch over USB-C (if the upload does not start, hold the power button ~2 s until the green LED lights, release, retry):
 
 ```powershell
 pio run -e m5stack-stopwatch -t upload
 ```
 
-See [quick-reference.html](quick-reference.html) for the printable QRC and Chrome/Edge Web USB Serial clock-sync hub, and [`.github/skills/m5stack-stopwatch/SKILL.md`](.github/skills/m5stack-stopwatch/SKILL.md) for flashing &amp; hardware benchmark workflows (`tools\bench_hw.py`).
+Then open [`companion/index.html`](companion/index.html) in desktop Chrome or Edge to sync the clock and adjust timers. The [user manual](04.%20Documentation/USER_MANUAL.md) covers play and setup; [DEVELOPMENT.md](04.%20Documentation/DEVELOPMENT.md) covers toolchains, assets and profiling; [TESTING.md](03.%20Testing/TESTING.md) holds the evidence.
 
 ---
 
@@ -87,28 +104,31 @@ See [quick-reference.html](quick-reference.html) for the printable QRC and Chrom
 
 | Path | Responsibility |
 |---|---|
-| [`assets/logo.svg`](assets/logo.svg), [`assets/logo.png`](assets/logo.png) | **PIXELPOCKET COLOUR** vector &amp; high-resolution raster logo assets |
-| [`src/app/`](src/app/) | Platform-independent `WatchApp` lifecycle, JSON config schema, 24-entry `LogRing` |
-| [`src/game/`](src/game/) | Pure C++ pet simulation, species database, procedural sprites, mini-games, CRC save codec |
-| [`src/ui/`](src/ui/) | Pure LVGL v9 (`468&times;468`) circular screens, `160&times;160` 5&times; sprite scaler, burn-in-safe AOD, icons |
-| [`src/hw/`](src/hw/) | SDL2 HAL (`hw_native`) and M5Unified / M5IOE1 / BMI270 / RX8130CE / Web Serial (`hw_esp32`) |
-| [`src/assets/`](src/assets/) | Generated `RGB565` / `RGB565A8` backgrounds, portraits, and compressed ES8311 voice clips |
-| [`tools/`](tools/) | [`build_assets.py`](tools/build_assets.py), [`build_icons.py`](tools/build_icons.py), [`qa_native.ps1`](tools/qa_native.ps1), [`bench_hw.py`](tools/bench_hw.py) |
-| [`qa_screenshots/`](qa_screenshots/) | Deterministic 8-shot 468&times;468 QA screenshot references |
-| [`quick-reference.html`](quick-reference.html) | Printable Owner Quick Reference Card + Web Serial clock sync &amp; live telemetry hub |
-| [`docs/`](docs/) | Architecture notes, development guide, and new-project template docs |
+| [`02. Implementation/firmware/src/app/`](02.%20Implementation/firmware/src/app/) | `DeviceConfig` JSON schema, payload framing check, 24-entry `LogRing` |
+| [`02. Implementation/firmware/src/game/`](02.%20Implementation/firmware/src/game/) | Pure C++ pet simulation, species, procedural sprite, mini-games, CRC save codec |
+| [`02. Implementation/firmware/src/ui/`](02.%20Implementation/firmware/src/ui/) | LVGL 9.6 round screens, sprite scaler, AOD, icons |
+| [`02. Implementation/firmware/src/hw/`](02.%20Implementation/firmware/src/hw/) | SDL2 HAL (`hw_native`) and M5Unified / M5IOE1 / BMI270 / RX8130CE / Web Serial (`hw_esp32`, `device_*`) |
+| [`02. Implementation/firmware/assets/raw/`](02.%20Implementation/firmware/assets/raw/) | Source images and audio for `tools/build_assets.py` |
+| [`03. Testing/`](03.%20Testing/) | Evidence, issue register, visual references and boilerplate host tests |
+| [`companion/index.html`](companion/index.html) | USB Web Serial setup companion |
+| [`quick-reference.html`](quick-reference.html) | Printable owner quick reference |
+| [`tools/`](tools/) | Boilerplate tooling plus `build_assets.py`, `build_icons.py`, `qa_native.ps1`, `make_gallery.py`, `bench_hw.py` |
+
+Lifecycle documents: [requirements](00.%20Requirements/REQUIREMENTS.md) · [plan](01.%20Planning/PLAN.md) · [architecture](02.%20Implementation/README.md) and [modules](02.%20Implementation/MODULES.md) · [testing](03.%20Testing/TESTING.md) and [issues](03.%20Testing/BUG_REPORT.md) · [development](04.%20Documentation/DEVELOPMENT.md) · [release](05.%20Go-Live/RELEASE.md).
 
 ---
 
-## Documentation
+## Boilerplate Lineage
 
-- [Requirements and acceptance IDs](00.%20Requirements/REQUIREMENTS.md)
-- [Implementation plan and remaining work](01.%20Planning/PLAN.md)
-- [Module inventory](02.%20Implementation/MODULES.md)
-- [Verification and issue tracking](03.%20Testing/TESTING.md)
-- [Project development and skills](04.%20Documentation/DEVELOPMENT.md)
-- [Release checklist](05.%20Go-Live/RELEASE.md)
-- [Documentation index](docs/README.md)
-- [Architecture and module boundaries](docs/ARCHITECTURE.md)
-- [Development and QA workflow](docs/DEVELOPMENT.md)
-- [Reuse this as a new-project template](docs/NEW_PROJECT_TEMPLATE.md)
+This project was adopted into the
+[M5Stack StopWatch boilerplate](https://github.com/LegendaryLionMan/legendarylionman-m5stack-stopwatch-boilerplate)
+at **v1.2.0** (recorded in `project-status.json`). Check for upstream releases with
+`python tools/project.py version` and follow
+[BOILERPLATE-UPGRADES.md](04.%20Documentation/BOILERPLATE-UPGRADES.md) to apply them.
+Its `tools/project.py` carries a marked derived-project extension so `verify` runs
+this project's own checks instead of the template timer firmware.
+
+## Versioning & Releases
+
+Releases follow [Semantic Versioning](https://semver.org/); see [CHANGELOG.md](CHANGELOG.md)
+and the [release checklist](05.%20Go-Live/RELEASE.md). Licensed under the [MIT License](LICENSE).

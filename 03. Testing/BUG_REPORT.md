@@ -1,103 +1,181 @@
-# PixelPocket Colour issue register
+# Bug report
 
-The December 2, 2026 source audit reported the findings below. The source
-baseline for this migration is `f412e89`. The detailed audit remains in the
-original local root `BUG_REPORT.md` where available. Audit findings are open
-pending triage or reproduction unless this register records a disposition.
+Use this file to resume a debug session, track defects, and keep the evidence behind a fix. Record release and acceptance checks in [Testing](TESTING.md) and link them from the finding when relevant.
 
-## Triage order
+## During a debug session
 
-1. Start with the main-loop stall (`BUG-01`) and invalid game-state inputs
-   (`BUG-02`, `BUG-03`).
-2. Check progress, RTC acknowledgment and the owner-facing evolution, controls
-   and wake issues (`BUG-04` through `BUG-10`).
-3. Group the remaining issues into game and UI, device power and serial, browser
-   setup, and generated-asset tooling. Keep each finding ID when recording a
-   reproduction or resolution.
+1. Read the active findings before testing. Update the matching case when a defect is already recorded. Assign the next unused `BUG-###` ID to a new finding and keep the ID if it is closed or reopened. Reread the index before saving if other sessions may be writing to it.
+2. Record what you tested, what you saw, and how to repeat it. Distinguish source inspection, reported behavior, simulator or host tests, and physical device tests. Record the exact revision or working changes, build profile, and relevant setup with each result.
+3. Update the case and active index together. Add a short session entry with the affected IDs, what changed, and the next useful check. A session can close with an open finding or an inconclusive result.
+4. Close a defect as fixed after the relevant retest passes. Record the fix revision and the test outcome. If you cannot perform the retest, use **Fixed, retest pending**. If a defect is duplicated or ruled out, close it with the supporting evidence or link. Reopen the same ID if it returns.
 
-## Audit index
+**Status.** Open, Fixed, retest pending, Deferred, or Closed. Keep deferred cases in the active index with the condition that would bring them back.
 
-| ID | Severity | Area | Finding |
-|---|---|---|---|
-| BUG-01 | CRITICAL | `src/hw/device_serial.cpp` | Unbounded step count from Web Serial blocks the main loop for seconds |
-| BUG-02 | HIGH | `src/game/engine.cpp` | `1u << index` with a **negative** shift count → UB + invalid `Species` |
-| BUG-03 | HIGH | `src/game/sprite.cpp` | Unchecked `kLooks[]` / `kStageMods[]` index → out-of-bounds read |
-| BUG-04 | HIGH | `src/game/engine.cpp` | `hatch_progress` truncated to 8 bits → large step batches award **zero** progress |
-| BUG-05 | HIGH | `src/game/engine.cpp` | `clean()` / `heal()` / `pet()` never call `refresh_stage()` → stale evolution stage |
-| BUG-06 | HIGH | `src/game/engine.cpp` | `Passive::CoinGain` (+20 % coins) is never applied |
-| BUG-07 | HIGH | `src/hw/device_serial.cpp` | `M5.Rtc.setDateTime()` return value discarded → reports `ok:true` on failure |
-| BUG-08 | HIGH | `src/ui/ui_widgets.cpp` | Every particle in a "burst" spawns at the same spot with the same velocity |
-| BUG-09 | HIGH | `src/hw/hw_native.cpp` vs `hw_esp32.cpp` | Simulator and device implement **different** button contracts |
-| BUG-10 | HIGH | `src/main_esp32.cpp` | The button press that wakes the device from light sleep is swallowed |
-| BUG-11 | MEDIUM | `src/game/minigame.cpp` | Retro Memory: a pad press hides the sequence pad being shown |
-| BUG-12 | MEDIUM | `src/hw/device_serial.cpp` | RX overflow resets the length **mid-line** → tail of an oversized line runs as a command |
-| BUG-13 | MEDIUM | `src/hw/device_serial.cpp` | `gmtime_r()` failure is indistinguishable from a valid date; date fields are truncated |
-| BUG-14 | MEDIUM | `src/ui/ui_main.cpp` | `set_aod()` before `create()` desynchronises the AOD state |
-| BUG-15 | MEDIUM | `src/hw/device_serial.cpp` | `hw_diag` busy-waits 70 ms **inside** the main loop |
-| BUG-16 | MEDIUM | `src/hw/device_serial.cpp` | Every successful Web Serial action triggers a full NVS save (flash wear) |
-| BUG-17 | MEDIUM | `src/game/engine.cpp` | `Passive::AllXp` (+10 % all XP) only applies to food |
-| BUG-18 | MEDIUM | `src/game/species.cpp` | Sleep recovery is +60 % but the UI advertises +20 % |
-| BUG-19 | MEDIUM | `tools/build_assets.py` | Missing raw media is skipped but the header is still overwritten → build break, exit 0 |
-| BUG-20 | MEDIUM | `quick-reference.html` | Reply callback registered *after* the write is awaited → fast replies dropped |
-| BUG-21 | MEDIUM | `quick-reference.html` | Pending map keyed by command name → concurrent identical commands clobber each other |
-| BUG-22 | MEDIUM | `quick-reference.html` | No Web Serial `disconnect` handling → UI claims "connected", log grows unbounded |
-| BUG-23 | MEDIUM | `quick-reference.html` | Empty `set_config` field silently sends `0` → AOD disabled without warning |
-| BUG-24 | LOW | `src/game/engine.cpp` | `force_care_branch` is written but never read (debug button is a no-op) |
-| BUG-25 | LOW | `src/game/engine.cpp` | `save_unpack()` does not clear the mini-game module's `active` flag |
-| BUG-26 | LOW | `src/game/minigame.cpp` | Unhandled `MiniGameKind` leaves the mini-game permanently active |
-| BUG-27 | LOW | `src/game/sprite.cpp` | `build_palette()` leaves `pal.slot[kNone]` uninitialised and copies it |
-| BUG-28 | LOW | `src/game/minigame.cpp` | Timing cursor reflection can leave the valid range on a long frame |
-| BUG-29 | LOW | `src/game/game_types.h` | `SaveData` misdescribes the on-disk blob format (misleading, unused) |
-| BUG-30 | LOW | `src/ui/ui_menus.cpp` | "NEXT SPECIES" debug button always resets to Pyrobit |
-| BUG-31 | LOW | `src/ui/ui_widgets.cpp` | `list_set_value()` silently drops the colour when the text is unchanged |
-| BUG-32 | LOW | `src/ui/ui_menus.cpp` | Stats page: the extra scroll overrides the "scroll selected into view" |
-| BUG-33 | LOW | `src/ui/ui_menus.cpp` + `ui_widgets.cpp` | The toast banner overlaps the first menu row |
-| BUG-34 | LOW | `src/ui/ui_background.cpp`, `ui_sprite.cpp` | `destroy()` frees the pixel buffer while widgets still reference the descriptor (latent UAF) |
-| BUG-35 | LOW | `src/hw/hw_esp32.cpp` | `consume_tilt_wake(false)` destroys the pending wake event |
-| BUG-36 | LOW | `src/hw/hw_native.cpp` | `SDLK_LEFT` and `SDLK_a` share one logical "down" flag |
-| BUG-37 | LOW | `src/hw/device_power.cpp` | USB/VBUS guard fails open if the PMIC cannot report VBUS |
-| BUG-38 | LOW | `src/hw/device_power.cpp` | Any non-timer wake cause is reported as `WakeCause::Button` |
-| BUG-39 | LOW | `src/app/watch_telemetry.cpp` | `clamp_config()` mutation is not reflected in the `changed` return value |
-| BUG-40 | LOW | `src/app/watch_telemetry.cpp` | Out-of-range / float config values are silently dropped, yet the device answers `ok:true` |
-| BUG-41 | LOW | `src/app/watch_telemetry.cpp` | JSON `msg` aliases the mutable `LogRing` buffer instead of copying it |
-| BUG-42 | LOW | `tools/build_assets.py` | No `--check` mode (unlike `build_icons.py`) → generated asset headers are never verified |
-| BUG-43 | LOW | `tools/bench_hw.py` | Hard-coded esptool path; esptool failure is swallowed (`check=False`) |
-| BUG-44 | LOW | `tools/bench_hw.py` | No reply reassembly buffer → replies split across reads are lost |
-| BUG-45 | LOW | `tools/build_icons.py` | Header comment says ARGB8888; the tool actually emits planar RGB565A8 |
-| BUG-46 | LOW | `tools/build_icons.py` | Fixed by preserving LF in the Git checkout of the generated header. See migration evidence below. |
-| BUG-47 | LOW | `tools/qa_native.ps1` | `$ErrorActionPreference="Stop"` + native stderr writes → premature termination on PS 7.3+ |
-| BUG-48 | LOW | `tools/bench_hw.py` | Uncaught `SerialException` for a missing / locked COM port |
+**Severity.** Critical for severe data loss or an unusable device with no practical recovery. High for a blocked core workflow or major failure. Medium for an important problem with a workaround. Low for minor or cosmetic behavior. Choose the severity based on impact and record any uncertainty in the case.
 
-## Protocol follow-up
+Keep credentials and raw device dumps out of Git. Link to a redacted excerpt or give the location of an ignored local artifact when it helps someone repeat the check.
 
-**BUG-49 · Pending verification · PPC-005.** Check full consumption of each
-JSON payload in [src/hw/device_serial.cpp](../src/hw/device_serial.cpp).
-The December 3 template audit identified this as a candidate. PixelPocket
-dispatches newline-delimited plain commands and `command:JSON` frames,
-and sends `@JSON:` replies. The payload branches in `handle_command()`
-delegate parsing to ArduinoJson. Verify whether parsing consumes the complete
-payload before any setting, RTC or game action changes.
+Keep project findings and sessions below the entry templates. New projects inherit these instructions and start with an empty log.
 
-Keep the existing [owner card](../quick-reference.html) and serial client
-contracts when qualifying a fix. Check that valid plain commands and JSON
-objects retain their reply fields, LF and CRLF framing and optional trailing
-whitespace are accepted, and split reads and adjacent complete lines are
-handled once each. Check that malformed payloads, trailing non-whitespace and
-concatenated payloads produce no side effects. Include oversized line
-recovery as the separate `BUG-12` case. Use the production watch and
-Chromium to confirm valid configuration and RTC changes after host fixture
-checks. Behavior for incomplete or trailing payloads has yet to be reproduced.
+<details>
+<summary>Copyable entries</summary>
 
-## Migration handoff
+**Active index row**
 
-- `BUG-46` was addressed by applying `text eol=lf` to
-  `src/ui/ui_icons_data.h` in `.gitattributes`. This keeps the generator's
-  byte-exact check consistent with a Windows checkout.
-- **BUG-50 · PPC-006.** From a PowerShell 7 terminal, the Python verification
-  wrapper's Windows PowerShell subprocess could not discover `Get-FileHash`.
-  The screenshot generation succeeded and comparison stopped at the missing
-  cmdlet. The [native QA script](../tools/qa_native.ps1) now computes the same
-  SHA-256 digests with a .NET stream. The Python-launched native verification
-  passed with all eight existing screenshot references on December 4, 2026.
-- Follow [TESTING.md](TESTING.md) for the current software results and physical
-  verification still to run.
+```markdown
+| [BUG-001](#bug-001) | Short title | Severity | Status | Next action |
+```
+
+Replace the example with the case ID and use its lowercase form in the link.
+
+**Finding**
+
+```markdown
+### BUG-###
+
+**Title.** Short description of the symptom.
+**Current state.** Severity, status, and latest verification date and revision.
+**Impact.** Who or what is affected. Link a requirement if applicable.
+**Setup.** Revision or working changes, profile, host or board, power and transport if relevant.
+**Reproduction.** Steps or command, expected behavior, observed result, and frequency if known.
+**Evidence.** Date, evidence type, and result. Link a file and line, test, or sanitized log.
+**Diagnosis.** Suspected cause and what would confirm it. Record a confirmed cause when supported.
+**Next action.** One concrete check or fix.
+**Fix and retest.** Fix revision, retest setup and result, or what is still pending.
+```
+
+**Debug session**
+
+```markdown
+### YYYY-MM-DD · Short goal
+
+- **Scope.** Profile, revision, and board or host tested.
+- **Result.** Checks that ran, outcomes, and affected BUG IDs.
+- **Handoff.** Next action or missing evidence.
+```
+
+</details>
+
+<!-- project-bug-log -->
+
+## PixelPocket Colour issue register
+
+The December 2, 2026 source audit (detailed write-up:
+[AUDIT-2026-12-02.md](AUDIT-2026-12-02.md)) reported BUG-01…48. The December 9
+review re-verified every finding against the code, added the NEW-xx findings
+below, applied the fixes and qualified them on the simulator and on a physical
+StopWatch C152 (COM3). Source paths are relative to
+`02. Implementation/firmware/`.
+
+Status keys: **Fixed** (code changed, check named), **Fixed (HW)** (also
+confirmed on the watch), **False positive**, **By design** (no change, reason
+given), **Open**.
+
+### Audit index (BUG-01…50)
+
+| ID | Sev. | Area | Finding | Status · evidence |
+|---|---|---|---|---|
+| BUG-01 | CRITICAL | `src/hw/device_serial.cpp`, `src/game/engine.cpp` | Unbounded step count from Web Serial blocks the main loop | **Fixed (HW)** · serial batch capped at 10 000, engine at 100 000 with closed-form coin/XP maths; native test "BUG-01"; 4 ms reply on the watch |
+| BUG-02 | HIGH | `src/game/engine.cpp` | Negative shift / invalid `Species` in `DebugSetSpecies` | **Fixed** · unsigned modulo; native test "BUG-02" |
+| BUG-03 | HIGH | `src/game/sprite.cpp` | Unchecked `kLooks[]` / `kStageMods[]` index | **Fixed** · species and stage clamped in `sprite_select` |
+| BUG-04 | HIGH | `src/game/engine.cpp` | `hatch_progress` truncated to 8 bits | **Fixed** · summed in 32 bits before clamping; native test "BUG-04" (768 steps hatch) |
+| BUG-05 | HIGH | `src/game/engine.cpp` | Clean / heal / pet never refresh the stage | **Fixed** · `refresh_stage()` after each |
+| BUG-06 | HIGH | `src/game/engine.cpp` | Coin Gain passive never applied | **Fixed** · steps, mini-game and engine awards; native test "BUG-06" |
+| BUG-07 | HIGH | `src/hw/device_serial.cpp` | RTC write result ignored | **Fixed (HW)** · returns `setDateTime()`; year 1999 refused on the watch |
+| BUG-08 | HIGH | `src/ui/ui_widgets.cpp` | Burst particles share one spot and velocity | **Fixed** · per-spawn hashed offsets; reference `07_pet_hug.png` updated after visual review |
+| BUG-09 | HIGH | `src/hw/hw_native.cpp` | Simulator and device button contracts differ | **Fixed** · simulator mirrors the device: 380 ms hold, A on release, B on press, arcade repeat and A+B exit |
+| BUG-10 | HIGH | `src/main_esp32.cpp` | Wake press from light sleep | **Fixed** (reinterpreted) · swallowing the wake press is intended, but BtnA's release still fired an action; now `suppress_buttons_until_release()` after wake. Needs a physical button retest |
+| BUG-11 | MEDIUM | `src/game/minigame.cpp` | Retro Memory press flash hides the playback | **Fixed** · lead-in after a won round, presses ignored during playback; native test "BUG-11" |
+| BUG-12 | MEDIUM | `src/hw/device_serial.cpp` | Tail of an oversized line runs as a command | **Fixed (HW)** · discard to newline; 600-byte line produced no reply, next command answered |
+| BUG-13 | MEDIUM | `src/hw/device_serial.cpp` | `gmtime_r()` failure, truncated date fields | **Fixed (HW)** · checked result, validated ranges and days per month; Feb 30 and missing fields refused on the watch |
+| BUG-14 | MEDIUM | `src/ui/ui_main.cpp` | `set_aod()` before `create()` lost | **Fixed** · pending request applied in `create()` |
+| BUG-15 | MEDIUM | `src/hw/device_serial.cpp` | `hw_diag` busy-waits 70 ms | **By design** · developer diagnostic only; a 70 ms stall on request is acceptable |
+| BUG-16 | MEDIUM | `src/hw/device_serial.cpp` | Every action triggers an NVS save | **Fixed** · only state-changing actions mark the save dirty; see NEW-01 for the coalescing |
+| BUG-17 | MEDIUM | `src/game/engine.cpp` | All XP passive only applied to food | **Fixed** · `bonus_xp()` on every XP source; native test "BUG-17" |
+| BUG-18 | MEDIUM | `src/game/species.cpp` | Sleep recovery +60 % vs advertised +20 % | **Fixed** · base recovery 6 per tick |
+| BUG-19 | MEDIUM | `tools/build_assets.py` | Missing media skipped but header overwritten | **Fixed** · all headers built in memory; any missing input fails with exit 1 and writes nothing |
+| BUG-20 | MEDIUM | `companion/index.html` | Reply callback registered after the write | **Fixed** · registered before the write |
+| BUG-21 | MEDIUM | `companion/index.html` | Concurrent identical commands clobber each other | **Fixed** · FIFO of waiting requests per command |
+| BUG-22 | MEDIUM | `companion/index.html` | No disconnect handling, unbounded log | **Fixed** · `navigator.serial` disconnect and read errors handled, log capped at 400 lines |
+| BUG-23 | MEDIUM | `companion/index.html` | Empty field sends 0 and disables AOD | **Fixed** · whole-number validation before sending; the watch's `ok`/`error` shown |
+| BUG-24 | LOW | `src/game/engine.cpp` | `force_care_branch` never read | **Fixed** · honoured by `refresh_stage()`; native test "BUG-24" |
+| BUG-25 | LOW | `src/game/engine.cpp` | Save load leaves the mini-game active | **Fixed** · `minigame_reset()` on load and reset; native test "BUG-25" |
+| BUG-26 | LOW | `src/game/minigame.cpp` | Unknown `MiniGameKind` stays active | **Fixed** · rejected; native test "BUG-26" |
+| BUG-27 | LOW | `src/game/sprite.cpp` | Uninitialised palette slot | **Fixed** · value-initialised |
+| BUG-28 | LOW | `src/game/minigame.cpp` | Timing cursor leaves the range on a long frame | **Fixed** · 64-bit step and ping-pong folding; native test "BUG-28" |
+| BUG-29 | LOW | `src/game/game_types.h` | Misleading unused `SaveData` struct | **Fixed** · replaced by a comment describing the real 52-byte layout |
+| BUG-30 | LOW | `src/ui/ui_menus.cpp` | "NEXT SPECIES" always resets to Pyrobit | **False positive** · `refresh_debug()` sets the row parameter to species + 1 |
+| BUG-31 | LOW | `src/ui/ui_widgets.cpp` | Colour dropped when text unchanged | **Fixed** · colour compared with `lv_color_eq` |
+| BUG-32 | LOW | `src/ui/ui_menus.cpp` | Stats extra scroll overrides scroll-into-view | **False positive** · 3 × 36 px rows + 2 × 4 px gaps fill the 116 px viewport exactly |
+| BUG-33 | LOW | `src/ui/ui_menus.cpp` | Toast overlaps the first menu row | **Fixed** · menu toast anchored at y = 366 |
+| BUG-34 | LOW | `src/ui/ui_background.cpp`, `ui_sprite.cpp` | Buffer freed before widgets (latent UAF) | **Fixed** · widgets deleted first |
+| BUG-35 | LOW | `src/hw/hw_esp32.cpp` | `consume_tilt_wake(false)` drops the event | **By design** · a raise during active use is meant to be discarded |
+| BUG-36 | LOW | `src/hw/hw_native.cpp` | Left and `A` keys share one flag | **Fixed** · per-key bitmask (with BUG-09) |
+| BUG-37 | LOW | `src/hw/device_power.cpp` | VBUS guard fails open | **Fixed** · negative/unknown VBUS keeps the watch awake |
+| BUG-38 | LOW | `src/hw/device_power.cpp` | Non-timer wake reported as Button | **By design** · only GPIO and timer wake sources are armed |
+| BUG-39 | LOW | `src/app/watch_telemetry.cpp` | Clamping not reflected in `changed` | **Fixed (HW)** · compared after clamping; 3 000 000 000 s clamped to 300 s on the watch |
+| BUG-40 | LOW | `src/app/watch_telemetry.cpp` | Floats dropped, invalid values answered `ok:true` | **Fixed (HW)** · any number accepted and rounded, bool or 0/1 flags, wrong types reject the whole patch with `invalid_value`; native test "BUG-40" |
+| BUG-41 | LOW | `src/app/watch_telemetry.cpp` | Reply aliases the mutable log buffer | **Fixed** · message copied into the JSON document |
+| BUG-42 | LOW | `tools/build_assets.py` | No `--check` mode | **Fixed** · `--check` (newline-normalised) added to native QA; output is byte-reproducible |
+| BUG-43 | LOW | `tools/bench_hw.py` | Hard-coded esptool path, failure swallowed | **Fixed** · `python -m esptool` or PlatformIO copy; non-zero exit raised |
+| BUG-44 | LOW | `tools/bench_hw.py` | Split replies lost | **Fixed** · line reassembly buffer |
+| BUG-45 | LOW | `tools/build_icons.py` | Header comment says ARGB8888 | **Fixed** · documents planar RGB565A8 |
+| BUG-46 | LOW | `tools/build_icons.py` | CRLF checkout breaks the byte check | **Fixed** earlier (`.gitattributes`, kept for the new path) |
+| BUG-47 | LOW | `tools/qa_native.ps1` | `$ErrorActionPreference="Stop"` + native stderr on PS 7.3+ | **Open — pending CI** · PowerShell 7 cannot be launched in the local agent sandbox; the Linux CI job runs the script under `pwsh` |
+| BUG-48 | LOW | `tools/bench_hw.py` | Uncaught `SerialException` | **Fixed** · clear message, exit 2 |
+| BUG-49 | — | `src/hw/device_serial.cpp` | JSON payload not fully consumed | **Fixed (HW)** · confirmed real (ArduinoJson stops after the first value); `app::parse_object_payload()` requires exactly one object; trailing junk and concatenated objects refused with no side effect on the watch; native test "BUG-49" |
+| BUG-50 | — | `tools/qa_native.ps1` | `Get-FileHash` missing in a subprocess | **Fixed** earlier (.NET SHA-256) |
+
+### Review findings (NEW-01…17)
+
+| ID | Sev. | Area | Finding | Status · evidence |
+|---|---|---|---|---|
+| NEW-01 | HIGH | `src/main_esp32.cpp`, `src/main_native.cpp` | Engine marks nearly every change dirty; each one wrote both NVS slots (several writes per second while walking) plus a 60 s checkpoint even when unchanged | **Fixed** · dirty saves coalesced to ≥ 5 s apart, identical blobs skipped; 20-action burst stayed at 43 ms per reply on the watch |
+| NEW-02 | MEDIUM | `src/game/minigame.cpp` | Timing Strike sweet-spot nudge mixed degrees and tenths | **Fixed** |
+| NEW-03 | MEDIUM | `src/game/engine.cpp` | Step XP passive truncated to zero | **Fixed** · native test "NEW-03" |
+| NEW-04 | MEDIUM | `src/game/engine.cpp` | Clean always succeeded (XP farming) | **Fixed** · refused when spotless; native test "NEW-04" |
+| NEW-05 | MEDIUM | `src/hw/hw_esp32.cpp` | Button-mode switch fired stray events (A after the A+B exit opened More; B auto-repeated on entry) | **Fixed** · suppressed until release on a mode change. Needs a physical button retest |
+| NEW-06 | MEDIUM | `src/ui/ui_main.cpp` | Leaving the mini-game screen kept the engine locked | **Fixed** · `show()` stops the game |
+| NEW-07 | MEDIUM | `src/ui/ui_stage.cpp` | Egg taps counted as 30 steps each | **Fixed** · `Action::HatchTap`; native test "NEW-07" |
+| NEW-08 | LOW | `src/game/engine.cpp` | Vitamin before hatching, no stage refresh | **Fixed** |
+| NEW-09 | LOW | `src/ui/ui_minigame.cpp` | Retro Memory result title | **Fixed** |
+| NEW-10 | LOW | `src/ui/ui_minigame.cpp` | Timing toast during the pause between rounds | **Fixed** |
+| NEW-11 | LOW | `src/game/engine.cpp` | Care EMA truncation bias | **Fixed** · rounding; reference `06_stats_dex.png` updated (care 70 → 71) after visual review |
+| NEW-12 | LOW | `src/game/engine.cpp` | Dex trophy set when the egg was picked | **Fixed** · set on hatch; native test "NEW-12" |
+| NEW-13 | LOW | `src/hw/device_serial.cpp` | `set_time` weekday default | **Fixed** · auto-computed |
+| NEW-14 | LOW | `src/hw/device_serial.cpp` | Missing payload answered `unknown_cmd` | **Fixed (HW)** · `missing_payload` |
+| NEW-15 | LOW | `src/ui/ui_widgets.cpp` | Particle flashed at its old position | **Fixed** |
+| NEW-16 | LOW | `companion/index.html` | Click handlers without error handling | **Fixed** · errors logged |
+| NEW-17 | LOW | `quick-reference.html` | Card said "Hold ≥ 1 s"; firmware long press is 380 ms (buttons) / 400 ms (touch) | **Fixed** · "~0.4 s" |
+
+### Hardware observations (2026-12-09, C152 on COM3)
+
+- **OBS-01** · Before the sync the RTC read exactly one hour behind the PC
+  (UTC+1): it held UTC from an earlier tool. The companion's clock sync and the
+  epoch path with `tz_offset_s` both set local time; no firmware change.
+- **OBS-02** · `get_status` reports a stored core dump (`task=BTC_TASK`). This
+  firmware has no Bluetooth task, so the dump predates it; clear it from the
+  companion when convenient.
+- **OBS-03** · After an esptool RTS reset `reset_reason` reads `unknown`
+  (ESP-IDF 4.4 has no USB reset code). Cosmetic.
+- **OBS-04** · The serial `screen:Title` action followed by BtnB starts a new
+  pet without the reset confirmation shown in Settings. Developer path only;
+  left unchanged.
+
+### Physical retests still needed
+
+Buttons and touch cannot be driven over USB: retest BUG-10 and NEW-05 by hand
+(tap BtnA to wake from light sleep on battery, leave Berry Catch with A+B, enter
+it with B), plus the PPC-001…005 rows in [TESTING.md](TESTING.md).
+
+### Boilerplate notes (for upstream)
+
+- `test_hygiene.py` root allowlist omits `.vscode/` and `.idea/` although the
+  boilerplate `.gitignore` ignores them; an IDE folder fails the local check.
+- The `stopwatch-ui-layout` skill linked the template-only
+  `src/modules/display_view.cpp`; this project points it at its own display code.
+- `check_owner_card.py`'s browser probe expects the template card layout and is
+  not part of this project's verification.
+- `project.py init` takes the boilerplate version from `tools/branding.json`,
+  which in a derived project is the app's version; it also dropped the
+  project's `verification` list (kept now by the derived-project extension).

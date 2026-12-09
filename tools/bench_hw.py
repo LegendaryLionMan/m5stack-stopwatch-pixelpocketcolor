@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
@@ -7,7 +8,44 @@ from pathlib import Path
 
 import serial
 
-ESPTOOL = r"C:\Users\lion_\.platformio\packages\tool-esptoolpy\esptool.py"
+
+def esptool_command() -> list[str]:
+    """Locate esptool: the installed module first, then PlatformIO's copy."""
+    try:
+        import esptool  # noqa: F401
+        return [sys.executable, "-m", "esptool"]
+    except ImportError:
+        pass
+    core = os.environ.get("PLATFORMIO_CORE_DIR") or str(Path.home() / ".platformio")
+    script = Path(core) / "packages" / "tool-esptoolpy" / "esptool.py"
+    if script.exists():
+        return [sys.executable, str(script)]
+    raise RuntimeError(
+        "esptool not found: install it (pip install esptool) or set PLATFORMIO_CORE_DIR"
+    )
+
+
+# Firmware replies are written in pieces ("@JSON:", body, CR LF), and
+# pyserial's readline() returns a partial line when its timeout expires.
+# Reassemble complete lines here so a reply split across reads is not lost.
+_rx_buffer = bytearray()
+
+
+def read_line(ser: serial.Serial) -> bytes:
+    """Return one complete line, or b"" if none completed within the timeout."""
+    end = time.time() + (ser.timeout or 0.25)
+    while True:
+        idx = _rx_buffer.find(b"\n")
+        if idx >= 0:
+            line = bytes(_rx_buffer[: idx + 1])
+            del _rx_buffer[: idx + 1]
+            return line
+        if time.time() >= end:
+            return b""
+        chunk = ser.read(ser.in_waiting or 1)
+        if chunk:
+            _rx_buffer.extend(chunk)
+
 
 
 def open_port(port: str, do_reset: bool) -> serial.Serial:
@@ -21,7 +59,7 @@ def open_port(port: str, do_reset: bool) -> serial.Serial:
         t0 = time.time()
         saw_download = False
         while time.time() - t0 < 2.2:
-            raw = ser.readline()
+            raw = read_line(ser)
             if not raw:
                 continue
             txt = raw.decode("utf-8", "replace").rstrip()
@@ -32,12 +70,20 @@ def open_port(port: str, do_reset: bool) -> serial.Serial:
                 break
         if saw_download:
             ser.close()
-            subprocess.run(
-                [sys.executable, ESPTOOL, "--port", port, "--before", "no_reset", "--after", "watchdog_reset", "read_mac"],
+            _rx_buffer.clear()
+            result = subprocess.run(
+                esptool_command()
+                + ["--port", port, "--before", "no_reset", "--after", "watchdog_reset", "read_mac"],
                 check=False,
                 stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                text=True,
             )
+            if result.returncode != 0:
+                detail = (result.stderr or "").strip().splitlines()[-1:] or ["no output"]
+                raise RuntimeError(
+                    f"esptool could not leave download mode (exit {result.returncode}): {detail[0]}"
+                )
             time.sleep(0.6)
             ser = serial.Serial(port, 115200, timeout=0.25)
             ser.dtr = True
@@ -51,7 +97,7 @@ def open_port(port: str, do_reset: bool) -> serial.Serial:
 def drain(ser: serial.Serial, seconds: float = 0.15) -> None:
     end = time.time() + seconds
     while time.time() < end:
-        ser.readline()
+        read_line(ser)
 
 
 def send_cmd(ser: serial.Serial, cmd: str, payload: dict | None = None,
@@ -66,7 +112,7 @@ def send_cmd(ser: serial.Serial, cmd: str, payload: dict | None = None,
         ser.flush()
         end = time.time() + timeout
         while time.time() < end:
-            raw = ser.readline()
+            raw = read_line(ser)
             if not raw:
                 continue
             txt = raw.decode("utf-8", "replace").strip()
@@ -171,7 +217,15 @@ def main() -> int:
     ap.add_argument("--no-reset", action="store_true")
     args = ap.parse_args()
 
-    ser = open_port(args.port, do_reset=not args.no_reset)
+    try:
+        ser = open_port(args.port, do_reset=not args.no_reset)
+    except serial.SerialException as exc:
+        print(f"ERROR: cannot open {args.port} (missing, or busy in another program "
+              f"such as a serial monitor): {exc}", file=sys.stderr)
+        return 2
+    except RuntimeError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
     try:
         wait_until_ready(ser)
         probe = send_cmd(ser, "get_perf")

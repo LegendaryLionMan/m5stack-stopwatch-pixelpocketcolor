@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PIXELPOCKET COLOUR — Owner Quick Reference &amp; USB Hub</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%230B0E1A' stroke='%2322D3EE' stroke-width='2.5'/><rect x='9' y='9' width='14' height='14' rx='7' fill='%233DD97E'/></svg>">
+  <title>PIXELPOCKET COLOUR — Owner Quick Reference</title>
+  <link rel="icon" href="04.%20Documentation/logo.svg">
   <style>
     :root {
       color-scheme: dark;
@@ -66,6 +66,7 @@
       transition: transform 0.12s ease, background 0.15s ease;
     }
     .tab-btn:hover { border-color: var(--accent); }
+    a.tab-btn { display: inline-flex; align-items: center; text-decoration: none; }
     .tab-btn.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
     .conn-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12.5px; }
     .btn {
@@ -203,7 +204,7 @@
 <body>
   <header class="hero">
     <div class="hero-left">
-      <img class="hero-logo" src="assets/logo.svg" alt="PIXELPOCKET COLOUR logo"
+      <img class="hero-logo" src="04.%20Documentation/logo.svg" alt="PIXELPOCKET COLOUR logo"
            onerror="this.style.display='none'; document.getElementById('logoFallback').style.display='flex';">
       <div id="logoFallback" style="display:none; align-items:baseline; gap:10px;">
         <h1 style="font-size:24px; letter-spacing:1px; color:#f8fafc;">PIXELPOCKET</h1>
@@ -211,7 +212,7 @@
       </div>
     </div>
     <div class="hero-meta">
-      <p class="subtitle">Retro 8-Bit Wrist Companion Guide, Controls &amp; USB-C Clock Sync Hub</p>
+      <p class="subtitle">Retro 8-Bit Wrist Companion Guide &amp; Controls</p>
       <div class="badges">
         <span class="badge">M5Stack StopWatch</span>
         <span class="badge gold">468&times;468 Round AMOLED</span>
@@ -222,14 +223,10 @@
 
   <nav class="nav-bar no-print">
     <div class="tabs">
-      <button class="tab-btn active" data-tab="qrc">Owner Quick Reference</button>
-      <button class="tab-btn" data-tab="setup">USB Time &amp; Settings</button>
-      <button class="tab-btn" data-tab="live">Live Pet &amp; Telemetry</button>
+      <a class="tab-btn active" href="quick-reference.html">Owner Quick Reference</a>
+      <a class="tab-btn" href="companion/index.html">USB Setup Companion</a>
     </div>
     <div class="conn-bar">
-      <span id="connDot" class="conn-dot">Not connected</span>
-      <button id="btnConnect" class="btn">Connect Watch (USB)</button>
-      <button id="btnDisconnect" class="btn sec" disabled>Disconnect</button>
       <button class="btn sec" onclick="window.print()">Print QRC</button>
     </div>
   </nav>
@@ -257,14 +254,14 @@
         <circle class="pin-bg" cx="32" cy="120" r="10"/><text class="pin-txt" x="32" y="120">2</text>
         <text class="callout-title" x="50" y="124">Top Pill HUD &amp; Test Hold</text>
         <text class="callout-desc" x="24" y="141">Name, form, Lv, clock, coins &amp; battery.</text>
-        <text class="callout-desc" x="24" y="154">Hold the LV badge 1s for Test Mode.</text>
+        <text class="callout-desc" x="24" y="154">Hold the LV badge (~0.4 s) for Test Mode.</text>
         <path class="leader" d="M 234 132 L 304 132 L 382 100"/>
 
         <rect class="callout-box btn-left" x="12" y="180" width="222" height="72"/>
         <circle class="pin-bg" cx="32" cy="200" r="10"/><text class="pin-txt" x="32" y="200">3</text>
         <text class="callout-title" x="50" y="204">LEFT Button (BtnA &bull; GPIO 2)</text>
         <text class="callout-desc" x="24" y="221">Tap: Open More / Next item / Move Left.</text>
-        <text class="callout-desc" x="24" y="234">Hold (&ge;1s): Screen Back / Exit game.</text>
+        <text class="callout-desc" x="24" y="234">Hold (~0.4 s): Screen Back / Exit game.</text>
         <text class="callout-desc" x="24" y="246">Wake: Wakes Always-On screen cleanly.</text>
         <path class="leader" d="M 234 215 L 264 215"/>
 
@@ -294,7 +291,7 @@
           <circle cx="460" cy="188" r="71" fill="#0b0e1a" fill-opacity="0.52" stroke="#22d3ee" stroke-opacity="0.4" stroke-width="1.5"/>
           <rect x="371" y="85" width="178" height="31" rx="15.5" fill="#161b2e" stroke="#2a3350"/>
           <text x="460" y="104" fill="#f8fafc" font-size="11" font-weight="700" text-anchor="middle">PIXELPOCKET COLOUR</text>
-          <image href="qa_screenshots/02_stage_day.png" x="296" y="51" width="328" height="328" preserveAspectRatio="xMidYMid slice"/>
+          <image href="qa_screenshots/01_watch_idle.png" x="296" y="51" width="328" height="328" preserveAspectRatio="xMidYMid slice"/>
         </g>
 
         <!-- RIGHT CALLOUTS -->
@@ -329,11 +326,11 @@
       </svg>
     </div>
 
-    <h2>Controls, Touch Navigation &amp; Mini-Game Exits</h2>
+    <h2 id="controls">Controls, Touch Navigation &amp; Mini-Game Exits</h2>
     <div class="grid3">
       <div class="card cyan-top">
         <h3>Left &amp; Right Hardware Buttons</h3>
-        <p><span class="pill-tag">LEFT &bull; BtnA</span> Opens <em>More</em> from Stage, steps through highlighted menu pills (bright cyan border), cycles Retro Memory pads, moves Left in Berry Catch. <strong>Hold A (&ge;1s)</strong> goes back.</p>
+        <p><span class="pill-tag">LEFT &bull; BtnA</span> Opens <em>More</em> from Stage, steps through highlighted menu pills (bright cyan border), cycles Retro Memory pads, moves Left in Berry Catch. <strong>Hold A (~0.4 s)</strong> goes back.</p>
         <p><span class="pill-tag gold">RIGHT &bull; BtnB</span> Hatches eggs on Title, gives Favorite Treat on Stage, picks highlighted menu item, strikes Timing ring, moves Right in Berry Catch. <strong>Hold B</strong> exits mini-games.</p>
       </div>
       <div class="card pink-top">
@@ -376,283 +373,25 @@
         </tbody>
       </table>
     </div>
-  </section>
 
-  <!-- =================================================================== -->
-  <!--  TAB 2: USB TIME & SETTINGS                                         -->
-  <!-- =================================================================== -->
-  <section id="tab-setup" class="tab-panel">
-    <div class="notice">
-      Connect via USB-C using Chrome or Edge to set your StopWatch's hardware clock from this computer or adjust sleep &amp; Always-On Display timers. Settings are saved permanently to the watch.
-    </div>
-    <div class="grid2">
-      <div class="card">
-        <h3>Clock Sync (RX8130CE Hardware RTC)</h3>
-        <p class="small">Updates the watch's real-time clock, Day/Sunset/Night sky backdrop, and Quiet Hours schedule.</p>
-        <div class="action-row" style="margin-top: 14px;">
-          <button id="btnSyncTime" class="btn ok" disabled>Sync Watch Clock to PC Time</button>
-          <button id="btnReadCfg" class="btn sec" disabled>Reload Device Settings</button>
-        </div>
-        <p id="timeResult" class="small" style="margin-top: 10px;">Connect watch to sync time.</p>
+    <h2 id="usb">USB Setup, Clock Sync &amp; Diagnostics</h2>
+    <div class="grid3">
+      <div class="card cyan-top">
+        <h3>Browser Setup Companion</h3>
+        <p>Plug in a USB-C <em>data</em> cable and open the <a href="companion/index.html">USB setup companion</a> in desktop Chrome or Edge. Press <strong>Connect Watch (USB)</strong> and pick the StopWatch port (115200 baud).</p>
+        <p>From there: sync the RX8130CE clock to the computer, set the Always-On (0&ndash;300 s, 0 = off) and Sleep (15&ndash;600 s) timers, toggle Tilt Wake and Quiet Hours, and read live pet, battery and memory telemetry.</p>
       </div>
-
-      <div class="card">
-        <h3>Power, Always-On Clock &amp; Comfort Settings</h3>
-        <div class="field-grid">
-          <div class="field">
-            <label for="cfgAod">Always-On Dim Timeout (sec, 0 = off)</label>
-            <input id="cfgAod" type="number" min="0" max="300" value="25">
-          </div>
-          <div class="field">
-            <label for="cfgSleep">Battery Deep-Sleep Timeout (sec)</label>
-            <input id="cfgSleep" type="number" min="15" max="600" value="90">
-          </div>
-        </div>
-        <label class="check-row"><input id="cfgTiltWake" type="checkbox" checked> Raise wrist to wake display (Tilt Wake)</label>
-        <label class="check-row"><input id="cfgQuiet" type="checkbox" checked> Quiet Hours (22:00&ndash;06:59 suppresses nagging alerts)</label>
-        <div class="action-row">
-          <button id="btnSaveCfg" class="btn" disabled>Save Settings to Watch</button>
-        </div>
+      <div class="card gold-top">
+        <h3>Diagnostics</h3>
+        <p>The companion's <strong>Live Pet &amp; Telemetry</strong> tab fetches the 24-entry event log ring, shows boot strikes and a stored core dump, and can clear both.</p>
+        <p>The watch never light-sleeps while USB power is attached, so the serial link stays up during setup.</p>
+      </div>
+      <div class="card green-top">
+        <h3>Flashing Firmware</h3>
+        <p>Hold the power button for about 2 s until the internal <strong>green LED</strong> turns on, release it, then run <code>pio run -e m5stack-stopwatch -t upload</code>.</p>
+        <p>Your pet is kept in two NVS save slots and survives a re-flash.</p>
       </div>
     </div>
   </section>
-
-  <!-- =================================================================== -->
-  <!--  TAB 3: LIVE PET TELEMETRY & ACTION TESTER                          -->
-  <!-- =================================================================== -->
-  <section id="tab-live" class="tab-panel">
-    <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <h3>Live Pet &amp; Hardware Telemetry</h3>
-        <div class="action-row" style="margin:0;">
-          <button id="btnRefresh" class="btn sec" disabled>Refresh Now</button>
-          <button id="btnClearCore" class="btn danger" disabled>Erase Coredump / Reset Strikes</button>
-        </div>
-      </div>
-      <div class="status-strip">
-        <div class="kpi"><div class="kpi-lbl">Pet &amp; Level</div><div id="kpiPet" class="kpi-val">&mdash;</div></div>
-        <div class="kpi"><div class="kpi-lbl">Coins / Steps</div><div id="kpiCoins" class="kpi-val">&mdash;</div></div>
-        <div class="kpi"><div class="kpi-lbl">Battery / USB</div><div id="kpiBat" class="kpi-val">&mdash;</div></div>
-        <div class="kpi"><div class="kpi-lbl">DRAM / PSRAM / CPU</div><div id="kpiMem" class="kpi-val">&mdash;</div></div>
-      </div>
-      <p id="kpiDetails" class="small" style="margin-top: 10px;">Stats: &mdash;</p>
-
-      <h3 style="margin-top: 16px;">Remote Pet &amp; Screen Tester</h3>
-      <div class="action-row">
-        <button class="btn sec act-btn" data-act="feed_rice" disabled>Feed Rice</button>
-        <button class="btn sec act-btn" data-act="feed_favorite" disabled>Favorite Treat</button>
-        <button class="btn sec act-btn" data-act="clean" disabled>Clean</button>
-        <button class="btn sec act-btn" data-act="heal" disabled>Heal</button>
-        <button class="btn sec act-btn" data-act="pet" disabled>Pet</button>
-        <button class="btn sec act-btn" data-act="hug" disabled>Big Hug</button>
-        <button class="btn sec act-btn" data-act="sleep" disabled>Toggle Sleep</button>
-        <button class="btn sec act-btn" data-act="steps" disabled>+50 Steps</button>
-      </div>
-    </div>
-
-    <h2>Device Event Log Ring</h2>
-    <div class="card">
-      <div class="action-row" style="margin-bottom: 10px;">
-        <button id="btnLogs" class="btn sec" disabled>Fetch Logs</button>
-        <button id="btnClearLogs" class="btn sec" disabled>Clear Ring</button>
-      </div>
-      <pre id="logBox" class="log-box">Connect via USB Web Serial to stream @JSON device telemetry and event logs...</pre>
-    </div>
-  </section>
-
-  <script>
-    const $ = (id) => document.getElementById(id);
-    let port = null;
-    let reader = null;
-    let writer = null;
-    let connected = false;
-    let pending = new Map();
-    let readBuffer = "";
-
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
-        btn.classList.add("active");
-        $("tab-" + btn.dataset.tab).classList.add("active");
-      });
-    });
-
-    function setUiConnected(live) {
-      connected = live;
-      $("connDot").textContent = live ? "USB Connected" : "Not connected";
-      $("connDot").classList.toggle("live", live);
-      $("btnConnect").disabled = live;
-      $("btnDisconnect").disabled = !live;
-      $("btnSyncTime").disabled = !live;
-      $("btnReadCfg").disabled = !live;
-      $("btnSaveCfg").disabled = !live;
-      $("btnRefresh").disabled = !live;
-      $("btnClearCore").disabled = !live;
-      $("btnLogs").disabled = !live;
-      $("btnClearLogs").disabled = !live;
-      document.querySelectorAll(".act-btn").forEach((b) => (b.disabled = !live));
-    }
-
-    function appendLog(line) {
-      const box = $("logBox");
-      box.textContent += (box.textContent ? "\n" : "") + line;
-      box.scrollTop = box.scrollHeight;
-    }
-
-    async function sendCmd(cmd, payload = null, timeoutMs = 2200) {
-      if (!writer) throw new Error("Not connected");
-      const text = payload ? `${cmd}:${JSON.stringify(payload)}\n` : `${cmd}\n`;
-      await writer.write(new TextEncoder().encode(text));
-      return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-          pending.delete(cmd);
-          reject(new Error(`Timeout waiting for ${cmd}`));
-        }, timeoutMs);
-        pending.set(cmd, (obj) => {
-          clearTimeout(timer);
-          resolve(obj);
-        });
-      });
-    }
-
-    async function readLoop() {
-      const decoder = new TextDecoder();
-      while (port && port.readable) {
-        reader = port.readable.getReader();
-        try {
-          while (true) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            readBuffer += decoder.decode(value, { stream: true });
-            let idx;
-            while ((idx = readBuffer.indexOf("\n")) >= 0) {
-              const line = readBuffer.slice(0, idx).trim();
-              readBuffer = readBuffer.slice(idx + 1);
-              if (line.startsWith("@JSON:")) {
-                try {
-                  const obj = JSON.parse(line.slice(6));
-                  const cb = pending.get(obj.cmd);
-                  if (cb) {
-                    pending.delete(obj.cmd);
-                    cb(obj);
-                  }
-                } catch (_) {}
-              } else if (line) {
-                appendLog(line);
-              }
-            }
-          }
-        } catch (err) {
-          appendLog("[serial read ended] " + err.message);
-        } finally {
-          reader.releaseLock();
-        }
-        if (!connected) break;
-      }
-    }
-
-    async function refreshStatusAndConfig() {
-      const st = await sendCmd("get_status");
-      if (!st.ok) return;
-      $("kpiPet").textContent = `${st.species} LV.${st.level}`;
-      $("kpiCoins").textContent = `${st.coins} C / ${st.steps} steps`;
-      $("kpiBat").textContent = `${st.bat_pct ?? 0}% (${st.bat_mv ?? 0}mV${st.charging ? "+" : ""})`;
-      $("kpiMem").textContent = `${st.dram_kb ?? 0}K / ${st.psram_kb ?? 0}K @ ${st.cpu_mhz ?? 0}MHz`;
-      $("kpiDetails").textContent =
-        `Screen: ${st.screen} • Stage: ${st.stage} • Care: ${st.care}% • ` +
-        `H:${st.hunger} Ha:${st.happiness} E:${st.energy} Cl:${st.hygiene} • ` +
-        `Clock: ${st.time_valid ? String(st.time_h).padStart(2, "0") + ":" + String(st.time_m).padStart(2, "0") : "unset"} • ` +
-        `SafeMode: ${st.safe_mode ? "YES" : "no"} (strikes=${st.strikes ?? 0})`;
-      if (st.config) {
-        $("cfgAod").value = st.config.aod_timeout_s;
-        $("cfgSleep").value = st.config.sleep_timeout_s;
-        $("cfgTiltWake").checked = !!st.config.tilt_wake_enabled;
-        $("cfgQuiet").checked = !!st.config.quiet_hours_enabled;
-      }
-    }
-
-    $("btnConnect").addEventListener("click", async () => {
-      if (!("serial" in navigator)) {
-        alert("Web Serial requires a desktop Chromium browser (Chrome or Edge).");
-        return;
-      }
-      try {
-        port = await navigator.serial.requestPort();
-        await port.open({ baudRate: 115200 });
-        writer = port.writable.getWriter();
-        setUiConnected(true);
-        readLoop();
-        const p = await sendCmd("ping");
-        appendLog(`[connected] ${p.fw} v${p.ver} (${p.panel})`);
-        await refreshStatusAndConfig();
-      } catch (err) {
-        appendLog("[connect error] " + err.message);
-        setUiConnected(false);
-      }
-    });
-
-    $("btnDisconnect").addEventListener("click", async () => {
-      setUiConnected(false);
-      try { if (reader) await reader.cancel(); } catch (_) {}
-      try { if (writer) { writer.releaseLock(); writer = null; } } catch (_) {}
-      try { if (port) { await port.close(); port = null; } } catch (_) {}
-    });
-
-    $("btnSyncTime").addEventListener("click", async () => {
-      const d = new Date();
-      const res = await sendCmd("set_time", {
-        year: d.getFullYear(),
-        month: d.getMonth() + 1,
-        day: d.getDate(),
-        wday: d.getDay(),
-        hour: d.getHours(),
-        minute: d.getMinutes(),
-        second: d.getSeconds(),
-      });
-      $("timeResult").textContent = res.ok
-        ? `Clock set to ${d.toLocaleTimeString()} cleanly!`
-        : "RTC update failed.";
-      await refreshStatusAndConfig();
-    });
-
-    $("btnReadCfg").addEventListener("click", refreshStatusAndConfig);
-    $("btnRefresh").addEventListener("click", refreshStatusAndConfig);
-
-    $("btnSaveCfg").addEventListener("click", async () => {
-      await sendCmd("set_config", {
-        aod_timeout_s: Number($("cfgAod").value),
-        sleep_timeout_s: Number($("cfgSleep").value),
-        tilt_wake_enabled: $("cfgTiltWake").checked,
-        quiet_hours_enabled: $("cfgQuiet").checked,
-      });
-      await refreshStatusAndConfig();
-    });
-
-    document.querySelectorAll(".act-btn").forEach((b) => {
-      b.addEventListener("click", async () => {
-        await sendCmd("action", { name: b.dataset.act });
-        await refreshStatusAndConfig();
-      });
-    });
-
-    $("btnClearCore").addEventListener("click", async () => {
-      await sendCmd("action", { name: "clear_coredump" });
-      await sendCmd("action", { name: "reset_strikes" });
-      await refreshStatusAndConfig();
-    });
-
-    $("btnLogs").addEventListener("click", async () => {
-      const r = await sendCmd("get_logs");
-      if (r.ok && Array.isArray(r.logs)) {
-        $("logBox").textContent = r.logs.map((x) => `[${x.ts}ms] ${x.msg}`).join("\n") || "(log ring empty)";
-      }
-    });
-
-    $("btnClearLogs").addEventListener("click", async () => {
-      await sendCmd("clear_logs");
-      $("logBox").textContent = "(log ring cleared)";
-    });
-  </script>
 </body>
 </html>

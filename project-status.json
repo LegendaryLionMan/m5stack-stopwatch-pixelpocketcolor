@@ -2,8 +2,8 @@
   "name": "PixelPocket Color",
   "kind": "project",
   "stage": "03",
-  "focus": "Confirm gameplay and save retention on the C152, and verify touch, buttons, USB setup, battery boot, AOD and wake.",
-  "template_revision": "10b3d2389829b0e2681ac37a5b864d1e43fa57af",
+  "focus": "Retest buttons and touch on the C152 (BUG-10, NEW-05, PPC-001..005) on the 2.1.0 candidate; protocol, AOD and USB checks passed on hardware 2026-12-09.",
+  "template_revision": "7e743ab5a1d429714ed89f503bfbb9a3d34dd313",
   "quick_reference": "quick-reference.html",
   "verification": [
     {
@@ -30,5 +30,11 @@
         "m5stack-stopwatch-bench"
       ]
     }
-  ]
+  ],
+  "boilerplate": {
+    "repo": "LegendaryLionMan/legendarylionman-m5stack-stopwatch-boilerplate",
+    "version": "1.2.0",
+    "revision": "7e743ab5a1d429714ed89f503bfbb9a3d34dd313",
+    "synced_at": "2026-12-09"
+  }
 }

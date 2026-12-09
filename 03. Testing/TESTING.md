@@ -1,9 +1,7 @@
-# PixelPocket Colour verification
+# Testing and evidence
 
-## Software evidence
-
-Run from the repository root in Windows with PlatformIO, MSYS2 UCRT64 and
-the SDL2 development libraries configured in [platformio.ini](../platformio.ini).
+Run from the repository root with PlatformIO, Python 3.12 and SDL2 found through
+`pkg-config` (MSYS2 UCRT64 on Windows, `libsdl2-dev` on the Linux CI runner).
 Populate a new row when the source revision or test environment changes.
 
 ```powershell
@@ -11,8 +9,21 @@ python tools/project.py verify --native-only
 python tools/project.py verify
 ```
 
+Track defects and debug-session handoffs in [BUG_REPORT.md](BUG_REPORT.md).
+
+<!-- project-evidence-log -->
+
+## Project evidence
+
+### Software evidence
+
 | Date | Source revision | Requirements | Target and command | Result |
 |---|---|---|---|---|
+| 2026-12-09 | 2.1.0 candidate (audit fixes + boilerplate v1.2.0 adoption) | PPC-001…006 | Windows SDL2, `tools/qa_native.ps1` (Windows PowerShell 5.1) | Passed 53 save/game checks (37 existing + 16 audit regressions), five storage checks, icon and media header checks (`build_assets.py --check` byte-identical), and all eight replay/reference comparisons at seed `0x9e3779b9`. `06_stats_dex.png` and `07_pet_hug.png` were regenerated after side-by-side review (NEW-11 care rounding, BUG-08 particle spread); the other six were unchanged. |
+| 2026-12-09 | 2.1.0 candidate | PPC-006 | Windows, `python tools/security_audit.py` and `python -B -m unittest discover -s "03. Testing/host"` | Security audit clean; 24/24 host tests passed after the first local commit (`test_init_project_in_place_without_banner_render` clones committed `HEAD`), including root tidiness, skills parity, banner and gallery geometry, version parity and Markdown links. |
+| 2026-12-09 | 2.1.0 candidate | PPC-006 | `pio run -e m5stack-stopwatch -e m5stack-stopwatch-bench` | Both passed with no warnings. Production image 1 998 509 bytes (30.5 % of the app partition), static RAM 39 336 bytes (12.0 %). |
+| 2026-12-09 | 2.1.0 candidate | PPC-004, PPC-005 | Production firmware flashed to the C152 over USB-Serial/JTAG (COM3, auto-reset, no button needed); host script driving the `@JSON:` protocol | 33/33 protocol checks passed: CRLF, split and back-to-back framing; oversized line dropped whole (BUG-12); `missing_payload` (NEW-14); trailing-junk and concatenated payloads refused with no change (BUG-49); wrong-type patch rejected whole, float rounded, huge value clamped, 0/1 flag accepted, original config restored (BUG-39/40); year 1999, Feb 30 and missing fields refused, epoch + `tz_offset_s` sync set local time (BUG-07/13); 25-step action credited exactly (4 ms reply, BUG-01); 0 boot strikes, IMU present, OPI PSRAM 7.1 MB free, battery 4.1 V, VBUS 5.1 V. |
+| 2026-12-09 | 2.1.0 candidate | PPC-003, PPC-004 | Same setup, behaviour script | 15/15 passed: serial navigation to More, Stats, Settings, Shop and Stage; `key_b` back from Stats; AOD engaged 5.3 s after a 5 s timeout and `wake` left it; CPU ≥ 80 MHz on USB; malformed `panel_test` payload refused without drawing; `hw_diag` answered; 20 back-to-back step actions at 43 ms each with save coalescing (NEW-01). |
 | 2026-12-04 | `f412e89` plus project-structure migration | PPC-001, PPC-002, PPC-003, PPC-006 | Windows SDL2, `python tools/project.py verify --native-only` | Passed 37 save/game checks, five storage checks, the generated icon check, and all eight replay/reference comparisons at seed `0x9e3779b9`. Verified the Python-launched screenshot comparison after the BUG-50 fix. |
 | 2026-12-04 | `f412e89` plus project-structure migration | PPC-006 | Windows Git checkout with `core.autocrlf=true`, `python tools/build_icons.py --check` | Passed. The generated header kept LF and the same SHA-256 as the working copy (BUG-46). |
 | 2026-12-04 | `f412e89` plus project-structure migration | PPC-006 | C152 production firmware, `pio run -e m5stack-stopwatch` | Passed. Build used M5Unified 0.3.0, M5GFX 0.3.0, LVGL 9.6.0 and ArduinoJson 7.4.3. |
@@ -24,12 +35,12 @@ native-only verification succeeded after its fix. The two firmware environments
 resolved M5Unified and M5GFX versions independently in their local dependency
 directories.
 
-## Physical and owner acceptance
+### Physical and owner acceptance
 
 | Requirements | Setup | Check | Evidence |
 |---|---|---|---|
 | PPC-001, PPC-002 | Production firmware on StopWatch | Egg selection and hatch, care and evolution, all three mini-games, save retention after reboot | Pending on the migration revision |
-| PPC-003 | Production firmware on StopWatch | Round-screen touch and both physical buttons, including back, long hold, and wake gestures | Pending on the migration revision |
+| PPC-003 | Production firmware on StopWatch | Round-screen touch and both physical buttons, including back, long hold, and wake gestures; BUG-10 (BtnA tap wakes from light sleep without an action) and NEW-05 (A+B exit from Berry Catch, B entry) | Pending: buttons and touch cannot be driven over USB. Serial navigation and AOD/wake passed on 2026-12-09 |
 | PPC-004 | USB and battery on StopWatch | Cold boot, AOD and wake, VBUS attach/detach, motion, RTC, speaker and haptics | Pending on the migration revision |
 | PPC-005 | Chromium desktop + USB-connected StopWatch | QRC offline print, connect, configure, RTC sync, telemetry, disconnect and reconnect | Pending on the migration revision |
 

@@ -15,10 +15,10 @@
 6. [Event API](#event-api)
 7. [Animation API](#animation-api)
 8. [Timer API](#timer-api)
-9. [Font API](#font-api)
-10. [Image API](#image-api)
-11. [File System API](#file-system-api)
-12. [Drawing API](#drawing-api)
+9. Font API
+10. Image API
+11. File System API
+12. Drawing API
 13. [Layout API](#layout-api)
 14. [Theme API](#theme-api)
 15. [Group API](#group-api)

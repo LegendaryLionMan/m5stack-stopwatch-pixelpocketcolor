@@ -4,6 +4,62 @@ All notable changes to PIXELPOCKET COLOR on M5Stack StopWatch are documented in 
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-09
+
+### Fixed — audit of 2026-12-02 plus follow-up review (see `03. Testing/BUG_REPORT.md`)
+- Game engine: bounded step batches (BUG-01), safe species indexing (BUG-02/03),
+  32-bit hatch progress (BUG-04), stage refresh after every care action (BUG-05),
+  the Coin Gain, All XP and Step XP passives (BUG-06, BUG-17, NEW-03), sleep
+  recovery matching the advertised +20 % (BUG-18), the care-branch test switch
+  (BUG-24), save loads clearing mini-game state (BUG-25), unbiased care averaging
+  (NEW-11), Dex entries earned by hatching (NEW-12), Clean refusing a spotless pet
+  (NEW-04), Vitamins only after hatching (NEW-08) and egg taps no longer counted
+  as steps (NEW-07).
+- Mini-games: Retro Memory playback no longer hidden by press flashes (BUG-11),
+  unknown kinds rejected (BUG-26), Timing Strike cursor kept on the ring on long
+  frames (BUG-28) with the sweet-spot nudge in the right units (NEW-02), correct
+  result titles and toasts (NEW-09, NEW-10), leaving the screen stops the game
+  (NEW-06).
+- UI: particle bursts spread out (BUG-08, NEW-15), AOD requests before
+  `create()` kept (BUG-14), list colours always applied (BUG-31), toasts clear the
+  first menu row (BUG-33), widgets deleted before their pixel buffers (BUG-34).
+- Device: the simulator now implements the device button contract (BUG-09,
+  BUG-36); the press that wakes the watch from light sleep and a press spanning an
+  arcade-mode switch no longer trigger actions (BUG-10, NEW-05); dirty saves are
+  coalesced to one NVS write per 5 s and identical blobs are skipped (NEW-01,
+  BUG-16); an unreadable VBUS keeps the watch awake (BUG-37).
+- USB serial protocol: oversized lines dropped whole (BUG-12), validated RTC
+  dates and reported RTC write failures (BUG-07, BUG-13, NEW-13), payloads must be
+  exactly one JSON object (BUG-49), missing payloads reported (NEW-14), config
+  patches accept any number, reject wrong types whole and report `invalid_value`
+  (BUG-39, BUG-40), log text copied into replies (BUG-41).
+- Setup page: replies matched in order and registered before the write
+  (BUG-20, BUG-21), unplugging detected and the log bounded (BUG-22), empty or
+  non-numeric timer fields refused with the watch's answer shown (BUG-23),
+  handler errors logged (NEW-16).
+- Tools: `build_assets.py` writes nothing when an input is missing and has a
+  `--check` mode used by native QA (BUG-19, BUG-42); `bench_hw.py` finds esptool
+  portably, reassembles split replies and reports a busy port (BUG-43, BUG-44,
+  BUG-48); `build_icons.py` header comment corrected (BUG-45).
+- Owner card: the long-press time reads ~0.4 s like the firmware (380 ms buttons,
+  400 ms touch), not 1 s.
+
+### Changed — adopted the M5Stack StopWatch boilerplate v1.2.0
+- Firmware moved to `02. Implementation/firmware/` (`src/`, `include/`,
+  `assets/raw/`); simulator references moved to `03. Testing/visual-references/`.
+- Added the boilerplate's lineage block, `tools/project.py` (with a marked
+  derived-project extension that runs this project's verification list),
+  upgrade/security/branding tools, host hygiene tests, CI workflows (verify,
+  release, pages), Git hooks, governance files and the nine boilerplate skills;
+  existing project skills are mirrored in `.agents/skills/` and `.github/skills/`.
+- Split the Web Serial setup hub out of `quick-reference.html` into
+  `companion/index.html`; the owner card stays printable and offline.
+- Added `tools/branding.json`, the rendered README banner, `tools/make_gallery.py`
+  and the 6-shot `qa_screenshots/` gallery.
+- The native build takes SDL2 flags from `pkg-config` and builds on Linux CI.
+- Vendored `platformio-dev-skill` (Apache-2.0) in place of the Git submodule.
+- Native self-tests grew from 37 to 53 checks (audit regressions).
+
 ### Project workflow
 
 - Added lifecycle documents for requirements, planning, implementation,

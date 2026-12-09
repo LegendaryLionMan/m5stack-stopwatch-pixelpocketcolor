@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PIXELPOCKET COLOUR — USB Setup Companion</title>
+  <link rel="icon" href="../04.%20Documentation/logo.svg">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070b16;
+      --bg-glow: radial-gradient(circle at 18% 8%, #162244 0%, #090e1c 48%, #060912 100%);
+      --surface: #111830;
+      --surface-alt: #172141;
+      --ink: #eef4ff;
+      --muted: #94a8cb;
+      --border: #26345c;
+      --accent: #22d3ee;
+      --accent-ink: #07121e;
+      --gold: #ffc53d;
+      --red: #f25f5c;
+      --pink: #f778ba;
+      --ok: #3dd97e;
+      font: 14.5px/1.48 "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+    }
+    * { box-sizing: border-box; }
+    body {
+      max-width: 1080px; margin: 0 auto; padding: 20px 18px 46px;
+      background: var(--bg-glow) fixed; min-height: 100vh;
+    }
+    h1, h2, h3 { line-height: 1.22; margin: 0; }
+    p { margin: 6px 0; }
+    strong { color: #ffffff; }
+
+    .hero {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;
+      padding: 16px 20px; border-radius: 26px;
+      background: linear-gradient(135deg, #0d1328 0%, #141e3d 65%, #19264e 100%);
+      border: 2px solid #2b3e72;
+      box-shadow: 0 18px 40px rgba(3, 6, 18, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .hero-left { display: flex; align-items: center; gap: 16px; flex: 1 1 460px; min-width: 280px; }
+    .hero-logo { display: block; width: 100%; max-width: 470px; height: auto; }
+    .hero-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex: 1 1 260px; }
+    .subtitle { color: var(--muted); margin: 0; font-size: 13px; text-align: right; }
+    .badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+    .badge {
+      font-size: 11.5px; font-weight: 700; padding: 4px 11px; border-radius: 999px;
+      background: #0b1124; color: var(--accent); border: 1px solid #29406e;
+      letter-spacing: 0.3px;
+    }
+    .badge.gold { color: var(--gold); border-color: #6b5218; }
+    .badge.green { color: var(--ok); border-color: #1c623d; }
+
+    .nav-bar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+      margin: 14px 0 8px; padding: 8px 12px; border-radius: 999px;
+      background: rgba(17, 24, 48, 0.92); border: 1px solid var(--border);
+    }
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tab-btn {
+      cursor: pointer; border: 1px solid var(--border); background: var(--surface-alt); color: #cde0ff;
+      border-radius: 999px; padding: 7px 15px; font-weight: 700; font-size: 13px;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .tab-btn:hover { border-color: var(--accent); }
+    a.tab-btn { display: inline-flex; align-items: center; text-decoration: none; }
+    .tab-btn.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .conn-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12.5px; }
+    .btn {
+      cursor: pointer; border: 1px solid transparent; border-radius: 999px; padding: 7px 14px;
+      font-weight: 700; font-size: 12.8px; background: var(--accent); color: var(--accent-ink);
+    }
+    .btn.sec { background: var(--surface-alt); color: #e2ecff; border-color: var(--border); }
+    .btn.ok { background: var(--ok); color: #052010; }
+    .btn.danger { background: var(--red); color: #ffffff; }
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    .conn-dot {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px;
+      background: #0c1225; color: var(--muted); font-weight: 700; border: 1px solid var(--border);
+    }
+    .conn-dot::before {
+      content: ""; width: 8px; height: 8px; border-radius: 50%; background: #5a6c8e;
+    }
+    .conn-dot.live { background: #0f2f21; color: #86efac; border-color: #2f855a; }
+    .conn-dot.live::before { background: #3dd97e; box-shadow: 0 0 8px #3dd97e; }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    h2 {
+      margin: 22px 0 10px; font-size: 14px; text-transform: uppercase; letter-spacing: 1.1px;
+      color: var(--accent); display: flex; align-items: center; gap: 10px;
+      break-after: avoid;
+    }
+    h2::after {
+      content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, #2d4375, transparent);
+    }
+    h3 { font-size: 14.5px; margin-bottom: 6px; color: #f8fafc; }
+
+    .diagram-card {
+      background: linear-gradient(180deg, #0f162d 0%, #0b1022 100%);
+      border: 1px solid var(--border); border-radius: 24px;
+      padding: 16px; break-inside: avoid;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+    .diagram-svg { display: block; width: 100%; height: auto; }
+    .callout-title { font: 700 12px/1.2 "Segoe UI", system-ui, sans-serif; fill: #f1f6ff; }
+    .callout-desc { font: 400 10.6px/1.28 "Segoe UI", system-ui, sans-serif; fill: #9fb3d6; }
+    .callout-box { fill: #151f3d; stroke: #2c3e6e; stroke-width: 1.4; rx: 14; ry: 14; }
+    .callout-box.btn-left { stroke: #22d3ee; stroke-width: 1.8; }
+    .callout-box.btn-right { stroke: #ffc53d; stroke-width: 1.8; }
+    .pin-bg { fill: #22d3ee; }
+    .pin-bg-gold { fill: #ffc53d; }
+    .pin-txt { font: 800 10.5px/1 "Segoe UI", system-ui, sans-serif; fill: #07101f; text-anchor: middle; dominant-baseline: central; }
+    .leader { fill: none; stroke: #22d3ee; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .leader-gold { fill: none; stroke: #ffc53d; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+    .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 14px 16px; break-inside: avoid;
+    }
+    .card.cyan-top { border-top: 3px solid var(--accent); }
+    .card.gold-top { border-top: 3px solid var(--gold); }
+    .card.pink-top { border-top: 3px solid var(--pink); }
+    .card.green-top { border-top: 3px solid var(--ok); }
+
+    .pill-tag {
+      display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px;
+      background: var(--surface-alt); color: var(--accent); border: 1px solid #2b3f70; margin-right: 4px;
+    }
+    .pill-tag.gold { color: var(--gold); border-color: #6b5218; }
+    .pill-tag.green { color: var(--ok); border-color: #1d6440; }
+    .pill-tag.pink { color: var(--pink); border-color: #6d2f55; }
+
+    .table-wrap {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      overflow-x: auto; break-inside: avoid;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13.2px; }
+    th, td { padding: 9px 12px; border-bottom: 1px solid #1f2b4d; text-align: left; }
+    th { background: var(--surface-alt); font-weight: 700; color: var(--accent); font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; }
+    tr:last-child td { border-bottom: none; }
+    .type-chip {
+      display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px;
+      border-radius: 999px; background: #18254a; color: #dbeafe; border: 1px solid #2d4278;
+      white-space: nowrap;
+    }
+
+    .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+    .field label { font-weight: 700; font-size: 13px; color: #dbeafe; }
+    .field input[type="number"] {
+      padding: 8px 11px; border: 1px solid var(--border); border-radius: 10px;
+      font: inherit; background: #0a0f20; color: var(--ink);
+    }
+    .check-row { display: flex; align-items: center; gap: 8px; font-weight: 600; margin: 7px 0; color: #dbeafe; }
+    .status-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+    .kpi {
+      background: var(--surface-alt); border: 1px solid var(--border); border-radius: 14px;
+      padding: 10px 12px;
+    }
+    .kpi-lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--muted); }
+    .kpi-val { font-size: 17px; font-weight: 800; color: #ffffff; margin-top: 2px; }
+    .action-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .log-box {
+      background: #060913; color: #c7e2ff; font: 12.5px/1.5 ui-monospace, Consolas, monospace;
+      padding: 12px; border-radius: 14px; min-height: 150px; max-height: 260px; overflow-y: auto;
+      border: 1px solid var(--border); white-space: pre-wrap;
+    }
+    .notice {
+      padding: 11px 15px; border-radius: 14px; background: #112242; border: 1px solid #265180;
+      color: #bae6fd; font-size: 13.5px; margin-bottom: 12px;
+    }
+    .small { font-size: 12.5px; color: var(--muted); }
+
+    @media (max-width: 820px) {
+      .hero-meta, .subtitle { text-align: left; align-items: flex-start; }
+      .badges { justify-content: flex-start; }
+      .grid2, .grid3, .field-grid, .status-strip { grid-template-columns: 1fr; }
+    }
+    @media print {
+      :root { color-scheme: light; --ink: #111827; --muted: #475569; }
+      body { padding: 0; background: #ffffff !important; color: #111827; }
+      .hero { background: #0d1328 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .nav-bar, .tab-panel:not(#tab-qrc), .no-print { display: none !important; }
+      #tab-qrc { display: block !important; }
+      .diagram-card, .card, .table-wrap { background: #ffffff; border-color: #cbd5e1; color: #111827; box-shadow: none; }
+      h2 { color: #0e7490; }
+      h3, strong { color: #0f172a; }
+      th { background: #f1f5f9; color: #0f172a; border-color: #cbd5e1; }
+      td { border-color: #e2e8f0; }
+      .callout-box { fill: #f8fafc; stroke: #94a3b8; }
+      .callout-title { fill: #0f172a; }
+      .callout-desc { fill: #475569; }
+      @page { margin: 10mm; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-left">
+      <img class="hero-logo" src="../04.%20Documentation/logo.svg" alt="PIXELPOCKET COLOUR logo"
+           onerror="this.style.display='none'; document.getElementById('logoFallback').style.display='flex';">
+      <div id="logoFallback" style="display:none; align-items:baseline; gap:10px;">
+        <h1 style="font-size:24px; letter-spacing:1px; color:#f8fafc;">PIXELPOCKET</h1>
+        <span style="color:#ffc53d; font-weight:900; font-size:22px; letter-spacing:2px;">COLOUR</span>
+      </div>
+    </div>
+    <div class="hero-meta">
+      <p class="subtitle">USB-C Web Serial Setup: Clock Sync, Settings &amp; Live Telemetry</p>
+      <div class="badges">
+        <span class="badge">M5Stack StopWatch</span>
+        <span class="badge gold">468&times;468 Round AMOLED</span>
+        <span class="badge green">10 Species &bull; 3 Mini-Games</span>
+      </div>
+    </div>
+  </header>
+
+  <nav class="nav-bar">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="setup">USB Time &amp; Settings</button>
+      <button class="tab-btn" data-tab="live">Live Pet &amp; Telemetry</button>
+      <a class="tab-btn" href="../quick-reference.html">Owner Quick Reference</a>
+    </div>
+    <div class="conn-bar">
+      <span id="connDot" class="conn-dot">Not connected</span>
+      <button id="btnConnect" class="btn">Connect Watch (USB)</button>
+      <button id="btnDisconnect" class="btn sec" disabled>Disconnect</button>
+    </div>
+  </nav>
+
+  <!-- =================================================================== -->
+  <!--  TAB 2: USB TIME & SETTINGS                                         -->
+  <!-- =================================================================== -->
+  <section id="tab-setup" class="tab-panel active">
+    <div class="notice">
+      Connect via USB-C using Chrome or Edge to set your StopWatch's hardware clock from this computer or adjust sleep &amp; Always-On Display timers. Settings are saved permanently to the watch.
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <h3>Clock Sync (RX8130CE Hardware RTC)</h3>
+        <p class="small">Updates the watch's real-time clock, Day/Sunset/Night sky backdrop, and Quiet Hours schedule.</p>
+        <div class="action-row" style="margin-top: 14px;">
+          <button id="btnSyncTime" class="btn ok" disabled>Sync Watch Clock to PC Time</button>
+          <button id="btnReadCfg" class="btn sec" disabled>Reload Device Settings</button>
+        </div>
+        <p id="timeResult" class="small" style="margin-top: 10px;">Connect watch to sync time.</p>
+      </div>
+
+      <div class="card">
+        <h3>Power, Always-On Clock &amp; Comfort Settings</h3>
+        <div class="field-grid">
+          <div class="field">
+            <label for="cfgAod">Always-On Dim Timeout (sec, 0 = off)</label>
+            <input id="cfgAod" type="number" min="0" max="300" value="25">
+          </div>
+          <div class="field">
+            <label for="cfgSleep">Battery Deep-Sleep Timeout (sec)</label>
+            <input id="cfgSleep" type="number" min="15" max="600" value="90">
+          </div>
+        </div>
+        <label class="check-row"><input id="cfgTiltWake" type="checkbox" checked> Raise wrist to wake display (Tilt Wake)</label>
+        <label class="check-row"><input id="cfgQuiet" type="checkbox" checked> Quiet Hours (22:00&ndash;06:59 suppresses nagging alerts)</label>
+        <div class="action-row">
+          <button id="btnSaveCfg" class="btn" disabled>Save Settings to Watch</button>
+        </div>
+        <p id="cfgResult" class="small" style="margin-top: 10px;"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!--  TAB 3: LIVE PET TELEMETRY & ACTION TESTER                          -->
+  <!-- =================================================================== -->
+  <section id="tab-live" class="tab-panel">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <h3>Live Pet &amp; Hardware Telemetry</h3>
+        <div class="action-row" style="margin:0;">
+          <button id="btnRefresh" class="btn sec" disabled>Refresh Now</button>
+          <button id="btnClearCore" class="btn danger" disabled>Erase Coredump / Reset Strikes</button>
+        </div>
+      </div>
+      <div class="status-strip">
+        <div class="kpi"><div class="kpi-lbl">Pet &amp; Level</div><div id="kpiPet" class="kpi-val">&mdash;</div></div>
+        <div class="kpi"><div class="kpi-lbl">Coins / Steps</div><div id="kpiCoins" class="kpi-val">&mdash;</div></div>
+        <div class="kpi"><div class="kpi-lbl">Battery / USB</div><div id="kpiBat" class="kpi-val">&mdash;</div></div>
+        <div class="kpi"><div class="kpi-lbl">DRAM / PSRAM / CPU</div><div id="kpiMem" class="kpi-val">&mdash;</div></div>
+      </div>
+      <p id="kpiDetails" class="small" style="margin-top: 10px;">Stats: &mdash;</p>
+
+      <h3 style="margin-top: 16px;">Remote Pet &amp; Screen Tester</h3>
+      <div class="action-row">
+        <button class="btn sec act-btn" data-act="feed_rice" disabled>Feed Rice</button>
+        <button class="btn sec act-btn" data-act="feed_favorite" disabled>Favorite Treat</button>
+        <button class="btn sec act-btn" data-act="clean" disabled>Clean</button>
+        <button class="btn sec act-btn" data-act="heal" disabled>Heal</button>
+        <button class="btn sec act-btn" data-act="pet" disabled>Pet</button>
+        <button class="btn sec act-btn" data-act="hug" disabled>Big Hug</button>
+        <button class="btn sec act-btn" data-act="sleep" disabled>Toggle Sleep</button>
+        <button class="btn sec act-btn" data-act="steps" disabled>+50 Steps</button>
+      </div>
+    </div>
+
+    <h2>Device Event Log Ring</h2>
+    <div class="card">
+      <div class="action-row" style="margin-bottom: 10px;">
+        <button id="btnLogs" class="btn sec" disabled>Fetch Logs</button>
+        <button id="btnClearLogs" class="btn sec" disabled>Clear Ring</button>
+      </div>
+      <pre id="logBox" class="log-box">Connect via USB Web Serial to stream @JSON device telemetry and event logs...</pre>
+    </div>
+  </section>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let port = null;
+    let reader = null;
+    let writer = null;
+    let connected = false;
+    let pending = new Map();
+    let readBuffer = "";
+
+    document.querySelectorAll(".tab-btn[data-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn[data-tab]").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        $("tab-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    function setUiConnected(live) {
+      connected = live;
+      $("connDot").textContent = live ? "USB Connected" : "Not connected";
+      $("connDot").classList.toggle("live", live);
+      $("btnConnect").disabled = live;
+      $("btnDisconnect").disabled = !live;
+      $("btnSyncTime").disabled = !live;
+      $("btnReadCfg").disabled = !live;
+      $("btnSaveCfg").disabled = !live;
+      $("btnRefresh").disabled = !live;
+      $("btnClearCore").disabled = !live;
+      $("btnLogs").disabled = !live;
+      $("btnClearLogs").disabled = !live;
+      document.querySelectorAll(".act-btn").forEach((b) => (b.disabled = !live));
+    }
+
+    const kMaxLogLines = 400;
+
+    function appendLog(line) {
+      const box = $("logBox");
+      const lines = box.textContent ? box.textContent.split("\n") : [];
+      lines.push(line);
+      // Keep the log bounded: an unplugged port used to append forever.
+      box.textContent = lines.slice(-kMaxLogLines).join("\n");
+      box.scrollTop = box.scrollHeight;
+    }
+
+    // Replies carry the command name but no request id, and the watch answers
+    // in order, so each command keeps a FIFO of waiting requests.  The entry
+    // is registered *before* the write: a fast reply could otherwise arrive
+    // while the write was still being awaited and be dropped.
+    function takePending(cmd, entry) {
+      const queue = pending.get(cmd);
+      if (!queue) return;
+      const i = queue.indexOf(entry);
+      if (i >= 0) queue.splice(i, 1);
+      if (queue.length === 0) pending.delete(cmd);
+    }
+
+    function sendCmd(cmd, payload = null, timeoutMs = 2200) {
+      if (!writer || !connected) return Promise.reject(new Error("Not connected"));
+      const text = payload ? `${cmd}:${JSON.stringify(payload)}\n` : `${cmd}\n`;
+      return new Promise((resolve, reject) => {
+        const entry = { resolve, reject, timer: null };
+        entry.timer = setTimeout(() => {
+          takePending(cmd, entry);
+          reject(new Error(`Timeout waiting for ${cmd}`));
+        }, timeoutMs);
+        if (!pending.has(cmd)) pending.set(cmd, []);
+        pending.get(cmd).push(entry);
+        writer.write(new TextEncoder().encode(text)).catch((err) => {
+          clearTimeout(entry.timer);
+          takePending(cmd, entry);
+          reject(err);
+        });
+      });
+    }
+
+    function failAllPending(reason) {
+      for (const queue of pending.values()) {
+        for (const entry of queue) {
+          clearTimeout(entry.timer);
+          entry.reject(new Error(reason));
+        }
+      }
+      pending.clear();
+    }
+
+    async function closePort() {
+      const p = port;
+      port = null;
+      try { if (reader) await reader.cancel(); } catch (_) {}
+      try { if (writer) writer.releaseLock(); } catch (_) {}
+      writer = null;
+      try { if (p) await p.close(); } catch (_) {}
+    }
+
+    async function handlePortLost(why) {
+      if (!connected && !port) return;
+      setUiConnected(false);
+      failAllPending("Disconnected");
+      appendLog(`[disconnected] ${why}`);
+      readBuffer = "";
+      await closePort();
+    }
+
+    if ("serial" in navigator) {
+      navigator.serial.addEventListener("disconnect", (ev) => {
+        if (port && ev.target === port) handlePortLost("watch unplugged");
+      });
+    }
+
+    async function readLoop() {
+      const decoder = new TextDecoder();
+      while (port && port.readable && connected) {
+        reader = port.readable.getReader();
+        let failed = null;
+        try {
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            readBuffer += decoder.decode(value, { stream: true });
+            let idx;
+            while ((idx = readBuffer.indexOf("\n")) >= 0) {
+              const line = readBuffer.slice(0, idx).trim();
+              readBuffer = readBuffer.slice(idx + 1);
+              if (line.startsWith("@JSON:")) {
+                try {
+                  const obj = JSON.parse(line.slice(6));
+                  const queue = pending.get(obj.cmd);
+                  if (queue && queue.length > 0) {
+                    const entry = queue.shift();
+                    if (queue.length === 0) pending.delete(obj.cmd);
+                    clearTimeout(entry.timer);
+                    entry.resolve(obj);
+                  }
+                } catch (_) {}
+              } else if (line) {
+                appendLog(line);
+              }
+            }
+          }
+        } catch (err) {
+          failed = err;
+        } finally {
+          try { reader.releaseLock(); } catch (_) {}
+        }
+        if (failed) {
+          // A read error means the port is gone: stop instead of re-reading
+          // in a tight loop with the UI still claiming "connected".
+          await handlePortLost(failed.message);
+          break;
+        }
+      }
+    }
+
+    /// Wrap a click handler so a rejected command shows up in the log instead
+    /// of becoming an unhandled promise rejection.
+    function guarded(fn) {
+      return async (...args) => {
+        try {
+          await fn(...args);
+        } catch (err) {
+          appendLog("[error] " + err.message);
+        }
+      };
+    }
+
+    async function refreshStatusAndConfig() {
+      const st = await sendCmd("get_status");
+      if (!st.ok) return;
+      $("kpiPet").textContent = `${st.species} LV.${st.level}`;
+      $("kpiCoins").textContent = `${st.coins} C / ${st.steps} steps`;
+      $("kpiBat").textContent = `${st.bat_pct ?? 0}% (${st.bat_mv ?? 0}mV${st.charging ? "+" : ""})`;
+      $("kpiMem").textContent = `${st.dram_kb ?? 0}K / ${st.psram_kb ?? 0}K @ ${st.cpu_mhz ?? 0}MHz`;
+      $("kpiDetails").textContent =
+        `Screen: ${st.screen} • Stage: ${st.stage} • Care: ${st.care}% • ` +
+        `H:${st.hunger} Ha:${st.happiness} E:${st.energy} Cl:${st.hygiene} • ` +
+        `Clock: ${st.time_valid ? String(st.time_h).padStart(2, "0") + ":" + String(st.time_m).padStart(2, "0") : "unset"} • ` +
+        `SafeMode: ${st.safe_mode ? "YES" : "no"} (strikes=${st.strikes ?? 0})`;
+      if (st.config) {
+        $("cfgAod").value = st.config.aod_timeout_s;
+        $("cfgSleep").value = st.config.sleep_timeout_s;
+        $("cfgTiltWake").checked = !!st.config.tilt_wake_enabled;
+        $("cfgQuiet").checked = !!st.config.quiet_hours_enabled;
+      }
+    }
+
+    $("btnConnect").addEventListener("click", async () => {
+      if (!("serial" in navigator)) {
+        alert("Web Serial requires a desktop Chromium browser (Chrome or Edge).");
+        return;
+      }
+      try {
+        port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 115200 });
+        writer = port.writable.getWriter();
+        readBuffer = "";
+        setUiConnected(true);
+        readLoop();
+        const p = await sendCmd("ping");
+        appendLog(`[connected] ${p.fw} v${p.ver} (${p.panel})`);
+        await refreshStatusAndConfig();
+      } catch (err) {
+        appendLog("[connect error] " + err.message);
+        setUiConnected(false);
+        failAllPending("Disconnected");
+        await closePort();
+      }
+    });
+
+    $("btnDisconnect").addEventListener("click", async () => {
+      setUiConnected(false);
+      failAllPending("Disconnected");
+      await closePort();
+    });
+
+    $("btnSyncTime").addEventListener("click", guarded(async () => {
+      const d = new Date();
+      const res = await sendCmd("set_time", {
+        year: d.getFullYear(),
+        month: d.getMonth() + 1,
+        day: d.getDate(),
+        wday: d.getDay(),
+        hour: d.getHours(),
+        minute: d.getMinutes(),
+        second: d.getSeconds(),
+      });
+      $("timeResult").textContent = res.ok
+        ? `Clock set to ${d.toLocaleTimeString()} cleanly!`
+        : "RTC update failed.";
+      await refreshStatusAndConfig();
+    }));
+
+    $("btnReadCfg").addEventListener("click", guarded(refreshStatusAndConfig));
+    $("btnRefresh").addEventListener("click", guarded(refreshStatusAndConfig));
+
+    /// Read a whole-number field; null when empty or not an integer in range.
+    function readSeconds(id, min, max) {
+      const raw = $(id).value.trim();
+      if (raw === "" || !/^\d+$/.test(raw)) return null;
+      const n = Number(raw);
+      return (n >= min && n <= max) ? n : null;
+    }
+
+    $("btnSaveCfg").addEventListener("click", guarded(async () => {
+      // An empty field used to send 0 (Number("") === 0), which silently
+      // switched the Always-On Display off.
+      const aod = readSeconds("cfgAod", 0, 300);
+      const sleep = readSeconds("cfgSleep", 15, 600);
+      if (aod === null || sleep === null) {
+        $("cfgResult").textContent =
+          "Enter whole seconds: Always-On 0-300 (0 = off), Sleep 15-600. Nothing was sent.";
+        return;
+      }
+      const res = await sendCmd("set_config", {
+        aod_timeout_s: aod,
+        sleep_timeout_s: sleep,
+        tilt_wake_enabled: $("cfgTiltWake").checked,
+        quiet_hours_enabled: $("cfgQuiet").checked,
+      });
+      $("cfgResult").textContent = res.ok
+        ? `Saved (Always-On ${res.config.aod_timeout_s}s, Sleep ${res.config.sleep_timeout_s}s).`
+        : `Watch rejected the settings (${res.error || "error"}).`;
+      await refreshStatusAndConfig();
+    }));
+
+    document.querySelectorAll(".act-btn").forEach((b) => {
+      b.addEventListener("click", guarded(async () => {
+        const res = await sendCmd("action", { name: b.dataset.act });
+        if (!res.ok) appendLog(`[action] ${b.dataset.act} was refused by the watch`);
+        await refreshStatusAndConfig();
+      }));
+    });
+
+    $("btnClearCore").addEventListener("click", guarded(async () => {
+      await sendCmd("action", { name: "clear_coredump" });
+      await sendCmd("action", { name: "reset_strikes" });
+      await refreshStatusAndConfig();
+    }));
+
+    $("btnLogs").addEventListener("click", guarded(async () => {
+      const r = await sendCmd("get_logs");
+      if (r.ok && Array.isArray(r.logs)) {
+        $("logBox").textContent = r.logs.map((x) => `[${x.ts}ms] ${x.msg}`).join("\n") || "(log ring empty)";
+      }
+    }));
+
+    $("btnClearLogs").addEventListener("click", guarded(async () => {
+      await sendCmd("clear_logs");
+      $("logBox").textContent = "(log ring cleared)";
+    }));
+  </script>
+</body>
+</html>

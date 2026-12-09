@@ -1,0 +1,44 @@
+name: Verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# PixelPocket Colour (derived project): `project.py verify` runs the checks
+# listed in project-status.json — security audit, host tests, native SDL2
+# QA (pwsh tools/qa_native.ps1) and the production + bench firmware builds.
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SDL_VIDEODRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install SDL2, pkg-config and FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-dev pkg-config ffmpeg
+      - run: python -m pip install platformio==6.2.0 pillow
+      - run: python tools/project.py doctor
+      - run: python tools/project.py verify
+
+  merge-ready:
+    if: ${{ always() }}
+    needs: [verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require verification to pass
+        env:
+          VERIFY_RESULT: ${{ needs.verify.result }}
+        run: test "$VERIFY_RESULT" = success

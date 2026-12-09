@@ -17,7 +17,7 @@
 - [ESP32-S3-A7670E-4G](#esp32-s3-a7670e-4g)
 - [ESP32-S3-AUDIO-Board](#esp32-s3-audio-board)
 - [ESP32-H2-Zero](#esp32-h2-zero)
-- [e-Paper ESP32 Driver Board (Classic ESP32)](#e-paper-esp32-driver-board)
+- e-Paper ESP32 Driver Board (Classic ESP32)
 
 ---
 
