@@ -121,7 +121,7 @@ given), **Open**.
 | BUG-44 | LOW | `tools/bench_hw.py` | Split replies lost | **Fixed** · line reassembly buffer |
 | BUG-45 | LOW | `tools/build_icons.py` | Header comment says ARGB8888 | **Fixed** · documents planar RGB565A8 |
 | BUG-46 | LOW | `tools/build_icons.py` | CRLF checkout breaks the byte check | **Fixed** earlier (`.gitattributes`, kept for the new path) |
-| BUG-47 | LOW | `tools/qa_native.ps1` | `$ErrorActionPreference="Stop"` + native stderr on PS 7.3+ | **Open — pending CI** · PowerShell 7 cannot be launched in the local agent sandbox; the Linux CI job runs the script under `pwsh` |
+| BUG-47 | LOW | `tools/qa_native.ps1` | `$ErrorActionPreference="Stop"` + native stderr on PS 7.3+ | **Closed** · GitHub Actions run 48415602058 ran the script under `/usr/bin/pwsh` (PowerShell 7, Ubuntu) end to end: native build, 53 + 5 tests, asset check and all eight replay comparisons passed |
 | BUG-48 | LOW | `tools/bench_hw.py` | Uncaught `SerialException` | **Fixed** · clear message, exit 2 |
 | BUG-49 | — | `src/hw/device_serial.cpp` | JSON payload not fully consumed | **Fixed (HW)** · confirmed real (ArduinoJson stops after the first value); `app::parse_object_payload()` requires exactly one object; trailing junk and concatenated objects refused with no side effect on the watch; native test "BUG-49" |
 | BUG-50 | — | `tools/qa_native.ps1` | `Get-FileHash` missing in a subprocess | **Fixed** earlier (.NET SHA-256) |
