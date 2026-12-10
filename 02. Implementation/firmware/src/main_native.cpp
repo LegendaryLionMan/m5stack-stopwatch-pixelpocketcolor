@@ -276,11 +276,21 @@ int s_tour_index = 0;
 bool tour_shot(const char * dir, const char * name) {
     char file[160];
     snprintf(file, sizeof(file), "%03d_%s.png", ++s_tour_index, name);
-    // save_screenshot() refuses all-black frames (fade in or out) as well as
-    // write errors; the directory was proven writable in ux_tour(), so a
-    // false here is a skipped black frame, not a failure.
-    shot(dir, file);
-    return true;
+    char path[512];
+    snprintf(path, sizeof(path), "%s/%s", dir, file);
+    if (hw::save_screenshot(path)) {
+        printf("  %s\n", path);
+        return true;
+    }
+    // An all-black frame (mid fade) is skipped on purpose; anything else
+    // (no renderer, disk full, locked file) fails the tour with exit 1.
+    if (hw::screenshot_was_blank()) {
+        printf("  skipped %s (black frame)\n", path);
+        return true;
+    }
+    printf("  FAILED to write %s\n", path);
+    fflush(stdout);
+    return false;
 }
 
 /// The tour writes hundreds of files: fail early, with a clear message, if

@@ -177,6 +177,8 @@ captures of every screen, effect and mini-game) and compared before / after.
 | UX-20 | LOW | `src/ui/ui_minigame.cpp` | Memory pad pressed with BtnB (or the same pad twice) had no press feedback | **Fixed** · `pad_feedback()` on touch and BtnB |
 | UX-21 | LOW | `src/main_native.cpp` | `--ux-tour` hid unwritable output folders, ran the GUI without a folder, and mixed with `--qa-shots` | **Fixed** · writable-folder probe, missing argument and conflicting modes exit 2 |
 | UX-22 | LOW | `src/ui/ui_fx.cpp`, `ui_widgets.cpp` | New code used deprecated `lv_obj_add_flag` / `lv_obj_remove_flag` (build warnings) | **Fixed** · `lv_obj_set_ignore_layout` / `lv_obj_set_hidden` |
+| UX-23 | LOW | `src/main_native.cpp`, `src/hw/hw_native.cpp` | `--ux-tour` treated every failed screenshot write as a skipped black frame and still exited 0 | **Fixed** · `hw::screenshot_was_blank()` separates black frames from write errors; errors fail the tour |
+| UX-24 | LOW | `src/ui/ui_minigame.cpp` | Memory pad press feedback fired during playback and after the result card, when the engine ignores presses | **Fixed** · `pad_feedback()` only while active, not showing and no result; BtnB rings before the input |
 
 ### Hardware observations (2026-12-09, C152 on COM3)
 

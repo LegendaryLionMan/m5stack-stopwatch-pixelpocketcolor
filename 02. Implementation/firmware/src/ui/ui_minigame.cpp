@@ -132,14 +132,23 @@ void on_timing_tapped(lv_event_t * e) {
 
 /// Press bounce and ring on a Memory pad (touch and BtnB alike, also when
 /// the same pad is pressed twice in a row and lit_pad does not change).
+/// Only while the player's input counts: the engine ignores presses during
+/// playback ("WATCH!") and after the result card opens, so those get no
+/// feedback that could hide or fake the pad being shown.
 void pad_feedback(int i) {
     if (i < 0 || i > 3) return;
+    const game::MiniGameState & mg = game::minigame_state();
+    if (!mg.active || mg.showing || s_result_shown ||
+        mg.kind != game::MiniGameKind::RetroMemory) {
+        return;
+    }
     s_pad_press_ms[i] = 220;
     fx_ring(120 + (i % 2) * 122 + 53, 108 + (i / 2) * 114 + 53, kMemColors[i], 50, 74, 360, 4);
 }
 
 void on_pad_clicked(lv_event_t * e) {
     const intptr_t pad = (intptr_t)lv_event_get_user_data(e);
+    if (s_result_shown) return;
     s_selected_pad = static_cast<int>(pad & 0x03);
     pad_feedback(s_selected_pad);
     game::minigame_input(game::Action::MiniMemoryPad, (uint32_t)pad);
@@ -713,8 +722,10 @@ bool minigame_key(Key key, uint32_t param) {
                 return true;
             }
             if (mg.kind == game::MiniGameKind::RetroMemory) {
-                game::minigame_input(game::Action::MiniMemoryPad, (uint32_t)s_selected_pad);
+                // Ring first: a press that ends the round starts the next
+                // playback, and pad_feedback() stays quiet during playback.
                 pad_feedback(s_selected_pad);
+                game::minigame_input(game::Action::MiniMemoryPad, (uint32_t)s_selected_pad);
                 return true;
             }
             return false;

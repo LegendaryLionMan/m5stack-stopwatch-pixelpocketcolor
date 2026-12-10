@@ -551,6 +551,10 @@ bool save_screenshot(const char * path) {
     return false;
 }
 
+bool screenshot_was_blank() {
+    return false;
+}
+
 void get_tilt(float * x_deg, float * y_deg) {
     if (x_deg != nullptr) *x_deg = s_tilt_x;
     if (y_deg != nullptr) *y_deg = s_tilt_y;
