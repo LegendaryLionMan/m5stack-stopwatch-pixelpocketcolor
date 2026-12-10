@@ -11,6 +11,9 @@ import tempfile
 from typing import Any
 
 DEFAULT_REPO = "LegendaryLionMan/legendarylionman-m5stack-stopwatch-boilerplate"
+LEGACY_REPO_ALIASES = {
+    "LegendaryLionMan/m5stack-stopwatch-template": DEFAULT_REPO,
+}
 MANIFEST_PATH = "tools/boilerplate-manifest.json"
 STATUS_FILE = "project-status.json"
 BRANDING_FILE = "tools/branding.json"
@@ -22,6 +25,14 @@ _UPGRADE_NOTES_RE = re.compile(
     r"^###\s+Upgrade notes for derived projects\s*\n(.*?)(?=^###\s+|\Z)",
     re.MULTILINE | re.DOTALL | re.IGNORECASE,
 )
+
+
+def canonical_repo(repo: str | None) -> str:
+    """Normalize deprecated boilerplate repository slugs to DEFAULT_REPO."""
+    cleaned = str(repo or "").strip()
+    if not cleaned:
+        return DEFAULT_REPO
+    return LEGACY_REPO_ALIASES.get(cleaned, cleaned)
 
 
 def parse_semver(text: str) -> tuple[int, int, int]:
@@ -208,6 +219,7 @@ def get_version_info(
     lineage = state.get("boilerplate") if isinstance(state.get("boilerplate"), dict) else {}
 
     if kind == "template":
+        raw_repo = DEFAULT_REPO
         repo = DEFAULT_REPO
         current_version = _current_self_version(root)
         revision = None
@@ -220,12 +232,14 @@ def get_version_info(
                 revision = None
         synced_at = None
     else:
-        repo = str(lineage.get("repo") or DEFAULT_REPO)
+        raw_repo = str(lineage.get("repo") or "").strip()
+        repo = canonical_repo(raw_repo)
         raw_ver = lineage.get("version")
         current_version = normalize_version(raw_ver) if isinstance(raw_ver, str) and raw_ver.strip() else None
         revision = lineage.get("revision") or state.get("template_revision")
         synced_at = lineage.get("synced_at")
 
+    stale_repo = bool(raw_repo and raw_repo != repo)
     latest = resolve_latest_release(repo, offline=offline, remote_url=remote_url)
     latest_version = latest["version"] if latest else None
 
@@ -239,16 +253,28 @@ def get_version_info(
         cmp = compare_semver(current_version, latest_version)
         status = "up-to-date" if cmp == 0 else ("update-available" if cmp < 0 else "ahead")
 
+    hint = None
+    if current_version is None and revision:
+        hint = (
+            "Legacy template_revision without boilerplate block; run "
+            "`python tools/project.py adopt --version <X.Y.Z>`."
+        )
+    elif stale_repo:
+        hint = f"Update boilerplate.repo in project-status.json from `{raw_repo}` to `{repo}`."
+
     return {
         "kind": kind,
         "project_name": state.get("name"),
         "boilerplate_repo": repo,
+        "recorded_repo": raw_repo or repo,
+        "stale_repo": stale_repo,
         "current_version": current_version,
         "current_revision": revision,
         "synced_at": synced_at,
         "latest_version": latest_version,
         "latest_source": latest.get("source") if latest else None,
         "status": status,
+        "hint": hint,
     }
 
 
@@ -299,7 +325,7 @@ def adopt_boilerplate(
 
     state["template_revision"] = resolved_rev
     state["boilerplate"] = {
-        "repo": repo,
+        "repo": canonical_repo(repo),
         "version": norm_ver,
         "revision": resolved_rev,
         "synced_at": date.today().isoformat(),
@@ -309,7 +335,7 @@ def adopt_boilerplate(
 
 
 def ensure_boilerplate_remote(root: Path, repo: str, *, remote_url: str | None = None) -> str:
-    url = _remote_url_for(repo, remote_url)
+    url = _remote_url_for(canonical_repo(repo), remote_url)
     existing = subprocess.run(
         ["git", "remote", "get-url", REMOTE_NAME],
         cwd=root,
@@ -508,7 +534,7 @@ def upgrade_apply(
 
     if not conflicts:
         state = _read_status_json(root)
-        repo = (state.get("boilerplate") or {}).get("repo") or DEFAULT_REPO
+        repo = canonical_repo((state.get("boilerplate") or {}).get("repo"))
         state["template_revision"] = target_rev
         state["boilerplate"] = {
             "repo": repo,
@@ -528,3 +554,175 @@ def upgrade_apply(
         "conflicts": conflicts,
         "changelog_entries": plan["changelog_entries"],
     }
+
+
+def _gh_json(args: list[str]) -> Any:
+    proc = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=20, check=True)
+    return json.loads(proc.stdout)
+
+
+def _gh_contents_json(repo_slug: str, rel_path: str) -> dict[str, Any] | None:
+    import base64
+
+    try:
+        payload = _gh_json(["api", f"repos/{repo_slug}/contents/{rel_path}"])
+        content = payload.get("content")
+        if not isinstance(content, str):
+            return None
+        decoded = base64.b64decode(content).decode("utf-8")
+        data = json.loads(decoded)
+        return data if isinstance(data, dict) else None
+    except (OSError, subprocess.SubprocessError, ValueError, json.JSONDecodeError):
+        return None
+
+
+def _gh_endpoint_ok(endpoint: str) -> bool:
+    try:
+        subprocess.run(["gh", "api", endpoint], capture_output=True, text=True, timeout=15, check=True)
+        return True
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def collect_fleet_status(
+    *,
+    owner: str = "LegendaryLionMan",
+    prefix: str = "m5stack-stopwatch-",
+    include_boilerplate: bool = True,
+) -> dict[str, Any]:
+    """Query GitHub for all public StopWatch repos and compare recorded boilerplate lineage."""
+    latest = resolve_latest_release(DEFAULT_REPO)
+    latest_version = latest["version"] if latest else None
+
+    repos = _gh_json([
+        "repo",
+        "list",
+        owner,
+        "--limit",
+        "100",
+        "--json",
+        "name,url,visibility,isTemplate,isArchived,hasDiscussionsEnabled",
+    ])
+    bp_name = DEFAULT_REPO.split("/", 1)[1]
+    selected = [
+        r for r in repos
+        if not r.get("isArchived")
+        and str(r.get("visibility", "")).upper() == "PUBLIC"
+        and (str(r.get("name", "")).startswith(prefix) or (include_boilerplate and r.get("name") == bp_name))
+    ]
+    selected.sort(key=lambda r: (0 if r.get("name") == bp_name else 1, str(r.get("name", ""))))
+
+    rows: list[dict[str, Any]] = []
+    for entry in selected:
+        name = str(entry["name"])
+        slug = f"{owner}/{name}"
+        status_json = _gh_contents_json(slug, STATUS_FILE)
+        branding_json = _gh_contents_json(slug, BRANDING_FILE)
+
+        app_release = None
+        try:
+            releases = _gh_json(["release", "list", "--repo", slug, "--limit", "1", "--json", "tagName"])
+            if releases:
+                app_release = str(releases[0].get("tagName") or "").strip() or None
+        except (OSError, subprocess.SubprocessError, ValueError, json.JSONDecodeError):
+            app_release = None
+        if not app_release and branding_json and branding_json.get("version"):
+            app_release = f"v{str(branding_json['version']).lstrip('v')} (unreleased)"
+
+        bp_block = (status_json or {}).get("boilerplate") if isinstance((status_json or {}).get("boilerplate"), dict) else {}
+        raw_bp_repo = str(bp_block.get("repo") or "").strip()
+        recorded_ver = bp_block.get("version")
+        recorded_rev = bp_block.get("revision") or (status_json or {}).get("template_revision")
+        if not recorded_ver and (status_json or {}).get("kind") == "template" and branding_json:
+            recorded_ver = branding_json.get("version")
+
+        norm_recorded = None
+        if isinstance(recorded_ver, str) and recorded_ver.strip():
+            try:
+                norm_recorded = normalize_version(recorded_ver)
+            except ValueError:
+                norm_recorded = recorded_ver.strip()
+
+        if norm_recorded and latest_version:
+            try:
+                cmp = compare_semver(norm_recorded, latest_version)
+                bp_status = "up-to-date" if cmp == 0 else ("update-available" if cmp < 0 else "ahead")
+            except ValueError:
+                bp_status = "unknown"
+        elif recorded_rev:
+            bp_status = "untracked (legacy)"
+        else:
+            bp_status = "untracked"
+
+        rows.append({
+            "name": name,
+            "repo": slug,
+            "url": entry.get("url"),
+            "app_release": app_release or "-",
+            "boilerplate_version": norm_recorded or "-",
+            "boilerplate_revision": (str(recorded_rev)[:7] if recorded_rev else "-"),
+            "stale_repo": bool(raw_bp_repo and canonical_repo(raw_bp_repo) != raw_bp_repo),
+            "status": bp_status,
+            "main_protected": _gh_endpoint_ok(f"repos/{slug}/branches/main/protection"),
+            "discussions": bool(entry.get("hasDiscussionsEnabled")),
+            "pages": _gh_endpoint_ok(f"repos/{slug}/pages"),
+            "in_work": _gh_in_work_issues(slug),
+        })
+
+    return {
+        "latest_boilerplate_version": latest_version,
+        "repos": rows,
+    }
+
+
+def _gh_in_work_issues(repo_slug: str) -> list[str]:
+    try:
+        issues = _gh_json([
+            "issue",
+            "list",
+            "--repo",
+            repo_slug,
+            "--label",
+            "in-work",
+            "--state",
+            "open",
+            "--limit",
+            "5",
+            "--json",
+            "number,title",
+        ])
+        if isinstance(issues, list):
+            return [f"#{i['number']}: {str(i.get('title', '')).strip()}" for i in issues if "number" in i]
+    except (OSError, subprocess.SubprocessError, ValueError, json.JSONDecodeError):
+        pass
+    return []
+
+
+def format_fleet_markdown(report: dict[str, Any]) -> str:
+    """Format a collect_fleet_status() report as a readable Markdown table."""
+    latest = report.get("latest_boilerplate_version") or "unknown"
+    lines = [
+        f"Boilerplate latest release: `v{latest}`",
+        "",
+        "| Repository | App Release | Boilerplate | Status vs Latest | `main` Protected | Discussions | Pages | In Work | Notes |",
+        "| :--- | :--- | :--- | :--- | :---: | :---: | :---: | :--- | :--- |",
+    ]
+    for row in report.get("repos") or []:
+        notes = []
+        if row.get("stale_repo"):
+            notes.append("stale `boilerplate.repo` (`m5stack-stopwatch-template`)")
+        if row.get("status") == "untracked (legacy)":
+            notes.append("needs `project.py adopt`")
+        elif row.get("status") == "untracked":
+            notes.append("pre-boilerplate")
+        note_str = "; ".join(notes) or "-"
+        bp_cell = f"`v{row['boilerplate_version']}` (`{row['boilerplate_revision']}`)" if row["boilerplate_version"] != "-" else "`-`"
+        in_work_list = row.get("in_work") or []
+        in_work_cell = "; ".join(in_work_list) if in_work_list else "No"
+        lines.append(
+            f"| `{row['name']}` | `{row['app_release']}` | {bp_cell} | **{row['status']}** | "
+            f"{'Yes' if row['main_protected'] else 'No'} | "
+            f"{'Yes' if row['discussions'] else 'No'} | "
+            f"{'Yes' if row['pages'] else 'No'} | {in_work_cell} | {note_str} |"
+        )
+    return "\n".join(lines)

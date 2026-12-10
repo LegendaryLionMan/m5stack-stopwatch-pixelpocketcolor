@@ -4,6 +4,17 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
     labels:
       - dependencies
       - ci
+  - package-ecosystem: "npm"
+    directory: "/03. Testing/companion"
+    schedule:
+      interval: "weekly"
+    labels:
+      - dependencies
+      - qa

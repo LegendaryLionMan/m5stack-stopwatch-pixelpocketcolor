@@ -10,6 +10,7 @@ via ``check_owner_card.browser_path()``.
 from __future__ import annotations
 
 import argparse
+import base64
 import html
 import json
 from pathlib import Path
@@ -41,9 +42,9 @@ def default_branding_config() -> dict[str, Any]:
             {"label": "468×468 Round AMOLED", "tone": "sky"},
             {"label": "LVGL 9.6 + M5GFX", "tone": "teal"},
             {"label": "USB & Hotspot Setup", "tone": "mint"},
-            {"label": "v1.1.0 · MIT", "tone": "gold"},
+            {"label": "v1.2.0 · MIT", "tone": "gold"},
         ],
-        "version": "1.1.0",
+        "version": "1.2.0",
         "dial": {
             "heading": "STOPWATCH",
             "time": "00:12.4",
@@ -63,7 +64,27 @@ def load_branding_config(config_path: Path = DEFAULT_CONFIG_PATH) -> dict[str, A
     return base
 
 
-def build_banner_html(cfg: dict[str, Any]) -> str:
+def _dial_data_uri(cfg: dict[str, Any], *, base_dir: Path = ROOT) -> str:
+    rel = str(cfg.get("dial_image") or "").strip()
+    img_path = Path(rel)
+    if not img_path.is_absolute():
+        img_path = (Path(base_dir) / img_path).resolve()
+    if not img_path.is_file():
+        raise FileNotFoundError(f"Dial image not found: {img_path}")
+    suffix = img_path.suffix.lower()
+    mime = "image/jpeg" if suffix in {".jpg", ".jpeg"} else ("image/webp" if suffix == ".webp" else "image/png")
+    encoded = base64.b64encode(img_path.read_bytes()).decode("ascii")
+    return f"data:{mime};base64,{encoded}"
+
+
+def _base_dir_for_config(config_path: Path) -> Path:
+    resolved = config_path.resolve()
+    if resolved.parent.name == "tools":
+        return resolved.parent.parent
+    return resolved.parent
+
+
+def build_banner_html(cfg: dict[str, Any], *, base_dir: Path = ROOT) -> str:
     eyebrow = html.escape(str(cfg.get("eyebrow", "")))
     title_white = html.escape(str(cfg.get("title_white", "STOPWATCH")))
     title_gold = html.escape(str(cfg.get("title_gold", "")))
@@ -78,6 +99,26 @@ def build_banner_html(cfg: dict[str, Any]) -> str:
     dial_secondary = html.escape(str(dial.get("secondary_btn", "B  Reset")))
     is_paused = dial_status.strip().upper() == "PAUSED"
     status_color = "#a4a9ad" if is_paused else "#c8f690"
+
+    dial_image_rel = str(cfg.get("dial_image") or "").strip()
+    if dial_image_rel:
+        dial_src = _dial_data_uri(cfg, base_dir=base_dir)
+        dial_alt = html.escape(f"{cfg.get('title_white', '')} {cfg.get('title_gold', '')}".strip() or "Watch Dial")
+        dial_inner_html = (
+            '<div class="dial-wrap">\n'
+            f'          <img class="dial-img" src="{dial_src}" alt="{dial_alt}">\n'
+            "        </div>"
+        )
+    else:
+        dial_inner_html = f"""<div class="watch-scale">
+          <div class="watch-face">
+            <div class="watch-heading">{dial_heading}</div>
+            <div class="watch-time">{dial_time}</div>
+            <div class="watch-status">{dial_status}</div>
+            <div class="watch-btn primary">{dial_primary}</div>
+            <div class="watch-btn secondary">{dial_secondary}</div>
+          </div>
+        </div>"""
 
     pills = cfg.get("pills") or []
     pill_html = "\n".join(
@@ -305,6 +346,23 @@ def build_banner_html(cfg: dict[str, Any]) -> str:
     background: #2b333a;
     color: #f4f4ed;
   }}
+  .dial-wrap {{
+    width: 288px;
+    height: 288px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: #000000;
+    border: 2px solid #2b3446;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }}
+  .dial-img {{
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }}
 </style>
 </head>
 <body>
@@ -323,15 +381,7 @@ def build_banner_html(cfg: dict[str, Any]) -> str:
       <div class="bezel">
         <div class="bezel-lug left"></div>
         <div class="bezel-lug right"></div>
-        <div class="watch-scale">
-          <div class="watch-face">
-            <div class="watch-heading">{dial_heading}</div>
-            <div class="watch-time">{dial_time}</div>
-            <div class="watch-status">{dial_status}</div>
-            <div class="watch-btn primary">{dial_primary}</div>
-            <div class="watch-btn secondary">{dial_secondary}</div>
-          </div>
-        </div>
+        {dial_inner_html}
       </div>
     </div>
   </div>
@@ -391,9 +441,9 @@ def _render_with_chromium_cli(
         raise ValueError(f"Headless browser did not produce banner image at {out_path}")
 
 
-def build_social_preview_html(cfg: dict[str, Any]) -> str:
+def build_social_preview_html(cfg: dict[str, Any], *, base_dir: Path = ROOT) -> str:
     """Wrap the 1120x360 hero banner inside a 1280x640 OpenGraph frame."""
-    banner_html = build_banner_html(cfg)
+    banner_html = build_banner_html(cfg, base_dir=base_dir)
     style_patch = """
   html, body { width: 1280px !important; height: 640px !important; background: #050811 !important;
                display: flex; align-items: center; justify-content: center; padding: 0; }
@@ -414,7 +464,7 @@ def render_social_preview(
             if value is not None:
                 cfg[key] = value
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    html_content = build_social_preview_html(cfg)
+    html_content = build_social_preview_html(cfg, base_dir=_base_dir_for_config(config_path))
     if not _render_with_playwright(html_content, out_path, width=1280, height=640, scale=1):
         _render_with_chromium_cli(html_content, out_path, width=1280, height=640, scale=1)
     return out_path
@@ -432,7 +482,7 @@ def render_banner(
             if value is not None:
                 cfg[key] = value
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    html_content = build_banner_html(cfg)
+    html_content = build_banner_html(cfg, base_dir=_base_dir_for_config(config_path))
     if not _render_with_playwright(html_content, out_path):
         _render_with_chromium_cli(html_content, out_path)
     return out_path

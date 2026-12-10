@@ -13,9 +13,9 @@ Follow the cross-boilerplate contract in `04. Documentation/BOILERPLATE-UPGRADES
 
 ## 1. Answering "What is your boilerplate version vs latest?"
 
-1. Run `python tools/project.py version` (or `--json` for structured output).
+1. Run `python tools/project.py version` (or `--json` for structured output), or `python tools/project.py fleet --markdown` across all public siblings at once.
 2. Report:
-   - Recorded boilerplate repo, version, commit revision, and `synced_at` date from `project-status.json` (`boilerplate` block).
+   - Recorded boilerplate repo (`m5stack-stopwatch-template` aliases normalize automatically), version, commit revision, and `synced_at` date from `project-status.json` (`boilerplate` block).
    - Latest upstream boilerplate release tag and comparison status (`up-to-date`, `update-available`, `ahead`, `offline`, or `untracked`).
 3. If `status == "untracked"` (a project created before lineage tracking), offer to record its baseline with:
    ```powershell
@@ -38,7 +38,7 @@ Follow the cross-boilerplate contract in `04. Documentation/BOILERPLATE-UPGRADES
    ```powershell
    python tools/project.py upgrade --apply
    ```
-   (Pass `--managed-only` to skip `merge` files like `README.md` or `AGENTS.md` and review them manually.)
+   (Pass `--managed-only` to skip `merge` files like `README.md`, `AGENTS.md`, or `.github/workflows/verify.yml` and review them manually. Derived projects with custom firmware should declare `"verification"` and optional `"quick_reference"` in `project-status.json` instead of forking `tools/project.py`.)
 4. **Resolve any 3-way conflicts**, re-read the upgrade notes for manual follow-ups (e.g., refreshing `header-banner.png` or `qa_screenshots/`), and verify:
    ```powershell
    python tools/project.py doctor

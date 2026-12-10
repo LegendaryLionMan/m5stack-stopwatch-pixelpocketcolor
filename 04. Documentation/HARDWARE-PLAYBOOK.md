@@ -1,6 +1,6 @@
 # M5Stack StopWatch C152 Hardware & Optimization Playbook
 
-Distilled from production builds and hardware benchmarks across **Casio F-91W Watch Face**, **Bear Watch**, **AMP Watch (Radio Watch)**, and official **`m5stack/M5StopWatch-UserDemo`** & **`m5stack/M5StopWatch-PowerDemo`**. Use these patterns whenever adding rich UI, radios, sensors, audio, persistence, or release packaging to a new StopWatch app.
+Distilled from production builds and hardware benchmarks across **Casio F-91W Watch Face**, **Bear Watch**, **AMP Watch**, **PIXELPOCKET COLOUR**, and official **`m5stack/M5StopWatch-UserDemo`** & **`m5stack/M5StopWatch-PowerDemo`**. Use these patterns whenever adding rich UI, radios, sensors, audio, persistence, or release packaging to a new StopWatch app.
 
 ---
 
@@ -27,7 +27,7 @@ Proven on physical `ESP32-S3` hardware via `tools/bench_hw.py` (`STOPWATCH_BENCH
 1. **60 Hz LVGL Refresh & Trimmed Formats**: Set `#define LV_DEF_REFR_PERIOD 16` in both ESP32 and native `lv_conf.h`. Disable unused `LV_DRAW_SW_SUPPORT_*` formats (keep `RGB565=1`, `A8=1`), saving `~63 KB` flash.
 2. **IRAM Hot Paths & Selective `-O2`**: Define `LV_ATTRIBUTE_CUSTOM_INCLUDE` to put `lv_tick_inc`, `lv_timer_handler`, and `lv_display_flush_ready` in `IRAM_ATTR`, and annotate tight software rasterizers with `__attribute__((optimize("O2")))`.
 3. **OPI PSRAM Dual Partial Buffers + `auto_display = true`**: Allocate `468 × 48` `RGB565` buffers (`44,928 B` each via `lv_draw_buf_width_to_stride()`) in OPI PSRAM (`MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT`). Keep M5GFX's default `auto_display = true` — disabling it forces `Panel_AMOLED_Framebuffer::_range_mod` to QSPI-transmit the bounding-box union of disjoint dirty rects (nearly doubling flush peak time).
-4. **Pre-Baked Sprite Caches & Even Multi-Rect Invalidation**: Pre-bake static bezels and digit sprite banks (`DigitSpriteCache`) in PSRAM at startup, gate unchanged frames (`compute_outer_ui_sig()` / `set_label_text_if_changed()` -> `0` idle flushes), and call `lv_obj_invalidate_area()` on **even `CO5300` coordinates** only for changed digits/bars.
+4. **Pre-Baked Sprite Caches, Rim Arcs, Fixed-Pool FX & Burn-In-Safe AOD**: Pre-bake static bezels and digit sprite banks (`DigitSpriteCache`) in PSRAM at startup, gate unchanged frames (`compute_outer_ui_sig()` / `set_label_text_if_changed()` -> `0` idle flushes), and call `lv_obj_invalidate_area()` on **even `CO5300` coordinates** only for changed digits/bars. Use curved rim arcs for circular gauges, advance animations from fixed-pool effect layers (`ui_fx`) synced to simulated frame time (`--ux-tour` for pixel-exact QA), cascade circular menu text cleanly (`small font -> shrink -> ellipsis`), and keep Always-On Display (AOD) on pure `#000000` with subtle 1-minute pixel drift to prevent AMOLED burn-in (as proven in **PIXELPOCKET COLOUR**).
 
 ---
 
@@ -57,7 +57,7 @@ Proven on physical `ESP32-S3` hardware via `tools/bench_hw.py` (`STOPWATCH_BENCH
 ## 5. Storage, Crash Guard & Hardware Bench Workflow
 
 1. **Layered Config & Secrets**: Ship committed `watch_config.h.example` and keep real credentials in gitignored `watch_config.h` (never printed or exported). Mask Wi-Fi passwords as `wifi_set: true/false` in status JSON and clear old passwords when SSID changes.
-2. **3-Strike Safe Mode & Core Dumps**: Track consecutive early crashes in a boot NVS namespace (`strikes`); after 3 strikes within the stability window, boot into Safe Mode (disabling optional radios/heavy UI while keeping USB serial/portal recovery reachable) and inspect `esp_core_dump`.
+2. **3-Strike Safe Mode, Dual-Slot CRC NVS & LogRing**: Track consecutive early crashes in a boot NVS namespace (`strikes`); after 3 strikes within the stability window, boot into Safe Mode (disabling optional radios/heavy UI while keeping USB serial/portal recovery reachable) and inspect `esp_core_dump`. For stateful apps (like **PIXELPOCKET COLOUR**), keep dual NVS save slots protected by `CRC-32` + backup fallback across flashes, plus an in-RAM `24`-entry `LogRing` inspectable from the USB Web Serial companion.
 3. **Hardware Benchmarking & Packaging**:
    - Add an optional `-D STOPWATCH_BENCH=1` PlatformIO build environment (off in release) emitting `BENCH {...}` metrics and benchmark via `python tools/bench_hw.py --port COMx --out baseline.json --compare ...` (automatically recovers from DTR/RTS download mode via `esptool watchdog_reset`).
    - Package flashable merged `.bin` images + `SHA256SUMS.txt` via `python tools/release_package.py --version vX.Y.Z --all`.
