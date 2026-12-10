@@ -200,7 +200,7 @@ class HygieneTests(unittest.TestCase):
             self.assertTrue(all(item["snippet"] == "[redacted]" for item in secret_findings))
 
     def test_doctor_report_is_healthy(self):
-        report = project.doctor_report(ROOT)
+        report = project.doctor_report(ROOT, offline=True)
         self.assertTrue(report["layout_ok"], report["layout_error"])
         self.assertEqual(report["security_audit_findings"], 0)
 
