@@ -5,7 +5,7 @@ All notable changes to PIXELPOCKET COLOR on M5Stack StopWatch are documented in 
 ## [Unreleased]
 
 ### Changed
-- Upgraded managed boilerplate tools, host tests, skills, and `.githooks/pre-push` to [`v1.5.0`](https://github.com/LegendaryLionMan/legendarylionman-m5stack-stopwatch-boilerplate/releases/tag/v1.5.0) (automatic online `origin/main`, upstream release, and `in-work` checks in `project.py status`/`doctor`, plus `.githooks/pre-push` stale-branch guard).
+- Upgraded managed boilerplate tools, host tests, skills, and `.githooks/pre-push` to [`v1.6.0`](https://github.com/LegendaryLionMan/legendarylionman-m5stack-stopwatch-boilerplate/releases/tag/v1.6.0), pinned `platformio.ini` dependencies (`@0.3.0` / `@9.6.0` / `@7.4.3`), bumped `pages.yml` actions (`@v6`/`@v5`/`@v5`), switched `verify.yml` to `doctor --offline`, set `branding.json` `homepage`, pruned superseded duplicate skills, and enabled GitHub CodeQL scanning.
 - Synced managed boilerplate tools, host tests, skills, and governance docs from `v1.2.0` to [`v1.4.1`](https://github.com/LegendaryLionMan/legendarylionman-m5stack-stopwatch-boilerplate/releases/tag/v1.4.1) (plus post-`v1.4.1` `tools/security_audit.py` CodeQL taint fix and `tools/embed_companion.py` manifest `merge` classification), adding `boilerplate-contribute`, `.github/ISSUE_TEMPLATE/boilerplate_learning.md`, and `python tools/project.py lock`/`unlock` multi-LLM coordination.
 
 ## [2.2.1] - 2026-12-10
