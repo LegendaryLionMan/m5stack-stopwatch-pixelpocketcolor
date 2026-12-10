@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/LegendaryLionMan/m5stack-stopwatch-pixelpocketcolor/releases/tag/v2.2.0"><img src="https://img.shields.io/badge/release-v2.2.0-f0c53c?style=for-the-badge" alt="Release v2.2.0"></a>
+  <a href="https://github.com/LegendaryLionMan/m5stack-stopwatch-pixelpocketcolor/releases/tag/v2.2.1"><img src="https://img.shields.io/badge/release-v2.2.1-f0c53c?style=for-the-badge" alt="Release v2.2.1"></a>
   <a href="https://github.com/LegendaryLionMan/m5stack-stopwatch-pixelpocketcolor/actions/workflows/verify.yml"><img src="https://img.shields.io/github/actions/workflow/status/LegendaryLionMan/m5stack-stopwatch-pixelpocketcolor/verify.yml?branch=main&label=CI%20verify&style=for-the-badge" alt="CI Verify Status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-38bdf8?style=for-the-badge" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/hardware-M5Stack%20StopWatch%20(ESP32--S3)-0f1b2e?style=for-the-badge" alt="M5Stack StopWatch ESP32-S3">
