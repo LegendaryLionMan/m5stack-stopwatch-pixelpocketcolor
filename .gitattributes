@@ -6,3 +6,12 @@
 
 # The icon generator validates the generated header byte for byte.
 "02. Implementation/firmware/src/ui/ui_icons_data.h" text eol=lf
+
+# GitHub language stats: generated asset data, vendored config and skill
+# examples are not app source (the app is C++20; headers count as C++).
+"02. Implementation/firmware/src/assets/*.h" linguist-generated=true
+"02. Implementation/firmware/src/ui/ui_icons_data.h" linguist-generated=true
+"02. Implementation/firmware/include/**/lv_conf.h" linguist-vendored=true
+".agents/skills/**" linguist-vendored=true
+".github/skills/**" linguist-vendored=true
+"02. Implementation/firmware/**/*.h" linguist-language=C++

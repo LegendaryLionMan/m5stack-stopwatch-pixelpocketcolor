@@ -17,6 +17,7 @@
 #include "ui/ui_main.h"
 #include "ui/ui_theme.h"
 #include "ui/ui_widgets.h"
+#include "ui/ui_fx.h"
 
 namespace stopwatch {
 namespace ui {
@@ -61,6 +62,7 @@ lv_obj_t * s_reset_modal = nullptr;
 
 Screen s_visible = Screen::Feed;
 bool s_dirty = false;
+bool s_reveal_pending = false;
 bool s_reset_modal_open = false;
 int s_selected_row = 0;
 uint32_t s_stats_refresh_ms = 0;
@@ -126,9 +128,31 @@ void do_feed(int index) {
 
     if (index < 0 || index > 3) return;
 
+    const uint32_t coins_before = game::state().stats.coins;
     if (game::apply(actions[index], 0)) {
         toast("YUMMY!", kColGold);
-        if (index == 2) particle_spawn(Icon::Heart, kColPink);
+        // Feedback on the picked row; the pet chomps when the stage returns.
+        Page & p = s_pages[kFeed];
+        const lv_coord_t row_y = 106 + 24 + index * (p.list.row_height + 4);
+        BurstSpec spec;
+        spec.x = 322;
+        spec.y = row_y;
+        spec.count = (index == 2) ? 5 : 3;
+        spec.angle_min = 230;
+        spec.angle_max = 310;
+        spec.speed_min = 12;
+        spec.speed_max = 24;
+        spec.gravity = 2;
+        spec.life_ms = 900;
+        spec.size = 20;
+        fx_burst(index == 2 ? Icon::Heart : Icon::Sparkle, spec);
+        const uint32_t spent = coins_before - game::state().stats.coins;
+        if (spent > 0u && spent <= coins_before) {
+            char buf[16];
+            snprintf(buf, sizeof(buf), "-%luC", static_cast<unsigned long>(spent));
+            fx_popup(buf, kColGold, 330, row_y - 8, font_sub());
+        }
+        stage_queue_fx(StageFx::Feed);
     } else if (!game::state().hatched) {
         toast("HATCH EGG FIRST", kColTextDim);
     } else {
@@ -717,6 +741,7 @@ void menus_create(lv_obj_t * parent) {
 void menus_enter(Screen screen) {
     s_visible = screen;
     s_dirty = true;
+    s_reveal_pending = true;
     s_selected_row = 0;
     s_stats_refresh_ms = 0;
     s_reset_modal_open = false;
@@ -742,6 +767,10 @@ void menus_tick(uint32_t dt_ms) {
     s_stats_refresh_ms = 0;
 
     refresh_page(page_of(s_visible));
+    if (s_reveal_pending) {
+        s_reveal_pending = false;
+        list_reveal(&s_pages[page_of(s_visible)].list);
+    }
 }
 
 bool menus_key(Key key, uint32_t param) {

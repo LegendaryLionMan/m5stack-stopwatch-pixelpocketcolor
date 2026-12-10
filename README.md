@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="04.%20Documentation/header-banner.png" alt="PIXELPOCKET COLOUR — Retro 8-Bit Virtual Pet for the 468×468 Round AMOLED" width="100%">
+  <img src="04.%20Documentation/header-banner.png" alt="PIXELPOCKET COLOUR — Retro 8-Bit Virtual Pet for the M5Stack StopWatch C152" width="100%">
 </p>
 
 <h1 align="center">PIXELPOCKET COLOUR</h1>
@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/LegendaryLionMan/m5stack-stopwatch-pixelpocketcolor/releases/tag/v2.1.0"><img src="https://img.shields.io/badge/release-v2.1.0-f0c53c?style=for-the-badge" alt="Release v2.1.0"></a>
+  <a href="https://github.com/LegendaryLionMan/m5stack-stopwatch-pixelpocketcolor/releases/tag/v2.2.0"><img src="https://img.shields.io/badge/release-v2.2.0-f0c53c?style=for-the-badge" alt="Release v2.2.0"></a>
   <a href="https://github.com/LegendaryLionMan/m5stack-stopwatch-pixelpocketcolor/actions/workflows/verify.yml"><img src="https://img.shields.io/github/actions/workflow/status/LegendaryLionMan/m5stack-stopwatch-pixelpocketcolor/verify.yml?branch=main&label=CI%20verify&style=for-the-badge" alt="CI Verify Status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-38bdf8?style=for-the-badge" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/hardware-M5Stack%20StopWatch%20(ESP32--S3)-0f1b2e?style=for-the-badge" alt="M5Stack StopWatch ESP32-S3">

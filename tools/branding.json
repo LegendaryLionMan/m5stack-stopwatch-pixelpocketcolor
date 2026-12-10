@@ -2,11 +2,11 @@
   "eyebrow": "M5STACK STOPWATCH C152 · ESP32-S3R8 · LVGL 9.6",
   "title_white": "PIXELPOCKET",
   "title_gold": "COLOUR",
-  "subtitle": "Retro 8-Bit Virtual Pet for the 468×468 Round AMOLED",
+  "subtitle": "Retro 8-Bit Virtual Pet for the M5Stack StopWatch C152",
   "description": "Ten hatchable species with branching evolutions, three round mini-games, step-powered care, burn-in-safe Always-On Display, USB Web Serial setup and an SDL2 simulator with pixel-exact QA.",
   "pills": [
     {
-      "label": "468×468 Round AMOLED",
+      "label": "ESP32-S3 · LVGL 9.6",
       "tone": "sky"
     },
     {
@@ -18,11 +18,11 @@
       "tone": "mint"
     },
     {
-      "label": "v2.1.0 · MIT",
+      "label": "v2.2.0 · MIT",
       "tone": "gold"
     }
   ],
-  "version": "2.1.0",
+  "version": "2.2.0",
   "dial": {
     "heading": "PYROBIT",
     "time": "LV.100",

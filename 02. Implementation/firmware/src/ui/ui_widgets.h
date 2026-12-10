@@ -93,6 +93,13 @@ void list_set_value(lv_obj_t * row, const char * value, uint32_t color);
 /// Highlight a list row for physical-button menu navigation (-1 clears focus).
 void list_set_selected(List * list, int selected_index);
 
+/// Cascade the rows in (staggered slide from the right).  Call once after a
+/// screen builds its list; the animation runs from widgets_tick().
+void list_reveal(List * list);
+
+/// Forget a list that is about to be rebuilt or hidden (stops its cascade).
+void list_forget(List * list);
+
 // ---------------------------------------------------------------------------
 //  Bars
 // ---------------------------------------------------------------------------

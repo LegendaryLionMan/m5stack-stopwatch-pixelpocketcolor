@@ -15,6 +15,7 @@
 #include "ui/ui_sprite.h"
 #include "ui/ui_theme.h"
 #include "ui/ui_widgets.h"
+#include "ui/ui_fx.h"
 
 namespace stopwatch {
 namespace ui {
@@ -142,6 +143,47 @@ struct StageRenderCache {
 
 StageRenderCache s_cache;
 
+// --- animation state (all advanced by stage_tick with the frame time) -------
+constexpr int kFlies = 5;
+constexpr lv_coord_t kPetCx = kDomeCx;          // 234
+constexpr lv_coord_t kPetCy = kDomeCy + 6;      // 201
+constexpr lv_coord_t kShadowY = 266;
+constexpr lv_coord_t kFoodSize = 40;
+
+lv_obj_t * s_dome = nullptr;
+lv_obj_t * s_shadow = nullptr;
+lv_obj_t * s_food = nullptr;
+lv_obj_t * s_flies[kFlies] = {nullptr};
+const lv_coord_t kFlyBase[kFlies][2] = {
+    {118, 214}, {348, 206}, {152, 270}, {318, 274}, {112, 152},
+};
+
+uint32_t s_clock_ms = 0;        // free-running animation clock
+int32_t s_bob_px = 0x7FFF;      // last applied bob offset
+int32_t s_zoom_applied = 256;
+int32_t s_shadow_w = 0;
+uint32_t s_pop_ms = 0;          // hatch pop-in
+uint32_t s_hug_ms = 0;          // hug squeeze
+uint32_t s_chomp_ms = 0;        // eating bounce
+uint32_t s_food_ms = 0;         // food flying to the pet
+uint32_t s_wobble_ms = 0;       // egg wobble after a tap
+uint32_t s_wobble_amp = 0;
+uint32_t s_egg_idle_ms = 0;
+uint32_t s_zzz_ms = 0;
+uint32_t s_level_flash_ms = 0;
+uint32_t s_evo_spark_ms = 0;
+uint32_t s_pending_fx = 0;      // StageFx bits queued for the next stage entry
+int32_t s_xp_shown = -1;        // XP rim fill on screen (percent * 16)
+int32_t s_xp_target = 0;
+bool s_flies_on = false;
+bool s_asleep_tint = false;
+
+constexpr uint32_t kPopMs = 560;
+constexpr uint32_t kHugMs = 520;
+constexpr uint32_t kChompMs = 600;
+constexpr uint32_t kFoodMs = 420;
+constexpr uint32_t kWobbleMs = 460;
+
 // ---------------------------------------------------------------------------
 //  Helpers
 // ---------------------------------------------------------------------------
@@ -225,6 +267,16 @@ void sync_stage_widgets(bool force) {
     }
 
     if (s_cache.coins != st.stats.coins) {
+        if (!force && s_cache.coins != 0xFFFFFFFFu) {
+            const int64_t diff = static_cast<int64_t>(st.stats.coins) -
+                                 static_cast<int64_t>(s_cache.coins);
+            if (diff != 0) {
+                char pop[16];
+                snprintf(pop, sizeof(pop), "%s%lldC", diff > 0 ? "+" : "",
+                         static_cast<long long>(diff));
+                fx_popup(pop, diff > 0 ? kColGold : kColRed, 368, 160, font_sub(), 4, 1100);
+            }
+        }
         s_cache.coins = st.stats.coins;
         snprintf(buf, sizeof(buf), "%luC", (unsigned long)st.stats.coins);
         set_label_text_if_changed(s_coins, buf);
@@ -243,7 +295,12 @@ void sync_stage_widgets(bool force) {
     if (xp_frac > 100) xp_frac = 100;
     if (s_cache.xp_frac != xp_frac) {
         s_cache.xp_frac = xp_frac;
-        lv_arc_set_angles(s_xp_arc, kXpStart, kXpStart + ((kXpEnd - kXpStart) * xp_frac) / 100);
+        s_xp_target = xp_frac * 16;
+        // Snap on (re)entry; glide in stage_tick otherwise.
+        if (force || s_xp_shown < 0) {
+            s_xp_shown = s_xp_target;
+            lv_arc_set_angles(s_xp_arc, kXpStart, kXpStart + ((kXpEnd - kXpStart) * xp_frac) / 100);
+        }
     }
 
     if (s_cache.care_score != st.stats.care_score) {
@@ -269,11 +326,16 @@ void sync_stage_widgets(bool force) {
             lv_obj_set_hidden(s_egg, true);
             lv_obj_set_hidden(s_hatch, true);
             lv_obj_set_hidden(s_sprite, false);
+            if (s_shadow != nullptr) lv_obj_set_hidden(s_shadow, false);
         } else {
             lv_obj_set_hidden(s_egg, false);
             lv_obj_set_hidden(s_hatch, false);
             lv_obj_set_hidden(s_sprite, true);
             progress_bar_set(s_hatch, st.hatch_progress);
+            const lv_color_t warm = lv_color_mix(lv_color_hex(kColGold), lv_color_hex(0xD4B483),
+                                                 static_cast<uint8_t>((st.hatch_progress * 255u) / 100u));
+            lv_obj_set_style_border_color(s_egg, warm, LV_PART_MAIN);
+            lv_obj_set_style_border_width(s_egg, 3 + st.hatch_progress / 34, LV_PART_MAIN);
         }
     }
 
@@ -293,11 +355,36 @@ void sync_stage_widgets(bool force) {
             lv_obj_set_hidden(s_zzz, true);
         } else if (st.asleep) {
             lv_obj_set_hidden(s_sick, true);
-            lv_obj_set_hidden(s_zzz, false);
+            lv_obj_set_hidden(s_zzz, true);   // floating Z's instead (stage_tick)
         } else {
             lv_obj_set_hidden(s_sick, true);
             lv_obj_set_hidden(s_zzz, true);
         }
+    }
+}
+
+/// A tap on the egg: count it, wobble harder as it gets closer, and puff dust.
+void egg_tap() {
+    const uint8_t before = game::state().hatch_progress;
+    game::apply(game::Action::HatchTap, 0);
+    const game::State & st = game::state();
+    if (st.hatched) return;   // the hatch event plays the big effect
+    toast("TAP TO HATCH!", kColGold);
+    s_wobble_ms = kWobbleMs;
+    s_wobble_amp = 5u + st.hatch_progress / 12u;
+    fx_dots(kPetCx - 30, 252, 3, 0xE9D8A6, 180, 235, 22, 4, 6);
+    fx_dots(kPetCx + 30, 252, 3, 0xE9D8A6, 305, 360, 22, 4, 6);
+    // Milestones: a sparkle ring at one and two thirds.
+    if ((before < 34 && st.hatch_progress >= 34) || (before < 67 && st.hatch_progress >= 67)) {
+        fx_ring(kPetCx, 194, kColGold, 40, 96, 520, 3);
+        BurstSpec spec;
+        spec.x = kPetCx;
+        spec.y = 170;
+        spec.count = 4;
+        spec.angle_min = 200;
+        spec.angle_max = 340;
+        spec.size = 20;
+        fx_burst(Icon::Sparkle, spec);
     }
 }
 
@@ -315,7 +402,7 @@ void on_dock_clicked(lv_event_t * e) {
         case 1:
             if (game::apply(game::Action::Clean, 0)) {
                 toast("SPLASH!", kColBlue);
-                particle_spawn(Icon::Sparkle, kColBlue);
+                stage_fx(StageFx::Clean);
             } else {
                 toast("ALREADY CLEAN", kColTextDim);
             }
@@ -328,7 +415,7 @@ void on_dock_clicked(lv_event_t * e) {
         case 3:
             if (game::apply(game::Action::Heal, 0)) {
                 toast("ALL BETTER!", kColGreen);
-                particle_spawn(Icon::Sparkle, kColGreen);
+                stage_fx(StageFx::Heal);
             } else {
                 toast("NOT SICK", kColTextDim);
             }
@@ -365,22 +452,18 @@ void on_pet_tapped(lv_event_t * e) {
     const game::State & st = game::state();
 
     if (!st.hatched) {
-        game::apply(game::Action::HatchTap, 0);
-        if (!game::state().hatched) toast("TAP TO HATCH!", kColGold);
+        egg_tap();
         return;
     }
 
     if (game::apply(game::Action::Pet, 0)) {
-        particle_spawn(Icon::Heart, kColPink);
+        stage_fx(StageFx::Happy);
     }
 }
 
 void hug_pet() {
     if (!game::state().hatched) return;
-
-    s_pet_hug_ms = 480;
-    lv_obj_set_style_transform_zoom(s_sprite, 312, LV_PART_MAIN);
-    particle_spawn(Icon::Heart, kColPink);
+    stage_fx(StageFx::Hug);
     toast("BIG HUG!", kColPink);
 }
 
@@ -496,13 +579,43 @@ void stage_create(lv_obj_t * parent) {
     lv_obj_add_event_cb(s_level, on_level_long_press, LV_EVENT_LONG_PRESSED, nullptr);
 
     // --- circular pet habitat dome ----------------------------------------
+    // A glass dome: light at the top, deeper toward the floor, with a bright
+    // rim, so the scenery shows through instead of a flat dark disc.
     lv_obj_t * pet_dome = card(s_content, kDomeX, kDomeY, kDomeSize, kDomeSize,
-                               kColBg, LV_RADIUS_CIRCLE);
-    lv_obj_set_style_bg_opa(pet_dome, 130, LV_PART_MAIN);
-    lv_obj_set_style_border_color(pet_dome, lv_color_hex(kColCyan), LV_PART_MAIN);
-    lv_obj_set_style_border_opa(pet_dome, LV_OPA_40, LV_PART_MAIN);
-    lv_obj_set_style_border_width(pet_dome, 2, LV_PART_MAIN);
+                               0xE6FAFF, LV_RADIUS_CIRCLE);
+    lv_obj_set_style_bg_grad_color(pet_dome, lv_color_hex(0x10204A), LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_dir(pet_dome, LV_GRAD_DIR_VER, LV_PART_MAIN);
+    lv_obj_set_style_bg_main_stop(pet_dome, 40, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(pet_dome, 92, LV_PART_MAIN);
+    lv_obj_set_style_border_color(pet_dome, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
+    lv_obj_set_style_border_opa(pet_dome, 150, LV_PART_MAIN);
+    lv_obj_set_style_border_width(pet_dome, 3, LV_PART_MAIN);
     lv_obj_set_clickable(pet_dome, false);
+    s_dome = pet_dome;
+
+    // Glass highlight: a soft crescent near the top-left of the dome.
+    lv_obj_t * glint = card(s_content, kDomeX + 34, kDomeY + 18, 62, 22, 0xFFFFFF, LV_RADIUS_CIRCLE);
+    lv_obj_set_style_bg_opa(glint, 70, LV_PART_MAIN);
+    lv_obj_set_clickable(glint, false);
+
+    // Soft ground shadow under the pet; it narrows as the pet bobs up.
+    s_shadow = card(s_content, kPetCx - 46, kShadowY, 92, 14, 0x061024, LV_RADIUS_CIRCLE);
+    lv_obj_set_style_bg_opa(s_shadow, 96, LV_PART_MAIN);
+    lv_obj_set_clickable(s_shadow, false);
+    lv_obj_set_hidden(s_shadow, true);
+
+    // Night fireflies drifting outside the dome.
+    for (int i = 0; i < kFlies; ++i) {
+        lv_obj_t * fly = card(s_content, kFlyBase[i][0], kFlyBase[i][1], 6, 6, 0xEFFFA8,
+                              LV_RADIUS_CIRCLE);
+        lv_obj_set_style_border_color(fly, lv_color_hex(0xC8F56A), LV_PART_MAIN);
+        lv_obj_set_style_border_width(fly, 4, LV_PART_MAIN);
+        lv_obj_set_style_border_opa(fly, 70, LV_PART_MAIN);
+        lv_obj_set_size(fly, 14, 14);
+        lv_obj_set_clickable(fly, false);
+        lv_obj_set_hidden(fly, true);
+        s_flies[i] = fly;
+    }
 
     s_sprite = sprite_create(s_content);
     lv_obj_set_pos(s_sprite, kSpriteX, kSpriteY);
@@ -537,6 +650,9 @@ void stage_create(lv_obj_t * parent) {
 
     s_hatch = progress_bar(s_content, 154, 258, 160, 10, kColGold);
     lv_obj_set_hidden(s_hatch, true);
+    lv_obj_set_style_anim_duration(s_hatch, 300, LV_PART_MAIN);
+    lv_obj_set_style_transform_pivot_x(s_egg, 52, LV_PART_MAIN);
+    lv_obj_set_style_transform_pivot_y(s_egg, 124, LV_PART_MAIN);
 
     // --- floor decorations inside the dome --------------------------------
     const lv_coord_t poop_x[3] = { 174, 222, 270 };
@@ -551,6 +667,12 @@ void stage_create(lv_obj_t * parent) {
 
     s_zzz = badge(s_content, Icon::Zzz, 296, 114, 28);
     if (s_zzz != nullptr) lv_obj_set_hidden(s_zzz, true);
+
+    s_food = icon_image(s_content, Icon::Feed, 0, kFoodSize);
+    if (s_food != nullptr) {
+        lv_obj_set_clickable(s_food, false);
+        lv_obj_set_hidden(s_food, true);
+    }
 
     // --- stat bars --------------------------------------------------------
     const Icon bar_icons[4] = { Icon::Feed, Icon::Heart, Icon::Energy, Icon::Clean };
@@ -615,33 +737,196 @@ void stage_enter(Screen screen) {
         ui::set_background(assets::Bg::Evolve);
         ui::sprite_refresh();
         toast_set_anchor(344);
+        s_evo_spark_ms = 0;
+        fx_flash(0xFFFFFF, 360, 230);
+        fx_ring(kPetCx, 225, kColGold, 60, 200, 700, 5);
     } else {
         lv_obj_set_hidden(s_content, false);
         lv_obj_set_hidden(s_evo, true);
         s_evo_active = false;
         s_pet_hug_ms = 0;
-        lv_obj_set_style_transform_zoom(s_sprite, 256, LV_PART_MAIN);
+        s_pop_ms = s_hug_ms = s_chomp_ms = s_food_ms = s_wobble_ms = 0;
+        s_zoom_applied = -1;
+        s_bob_px = 0x7FFF;
+        s_xp_shown = -1;
+        s_flies_on = false;
+        s_asleep_tint = !game::state().asleep;  // force a dome refresh
+        if (s_food != nullptr) lv_obj_set_hidden(s_food, true);
         update_background(true);
         ui::sprite_refresh();
         sync_stage_widgets(true);
         toast_set_anchor(95);
+        // Effects queued by other screens (e.g. the Feed menu).
+        const uint32_t pending = s_pending_fx;
+        s_pending_fx = 0;
+        for (uint32_t bit = 0; bit < 8; ++bit) {
+            if (pending & (1u << bit)) stage_fx(static_cast<StageFx>(bit));
+        }
+    }
+}
+
+uint32_t count_down(uint32_t & timer, uint32_t dt) {
+    timer = (timer > dt) ? (timer - dt) : 0;
+    return timer;
+}
+
+/// 0..1024 progress of a count-down timer that started at `total`.
+int32_t progress_of(uint32_t timer, uint32_t total) {
+    return static_cast<int32_t>(((total - timer) * 1024u) / total);
+}
+
+void animate_pet(uint32_t dt_ms) {
+    const game::State & st = game::state();
+
+    // --- bob: a slow breath, slower and shallower while asleep -------------
+    const uint32_t period = st.asleep ? 3600u : 2400u;
+    const int32_t amp = st.asleep ? 2 : 4;
+    const int32_t phase = static_cast<int32_t>(((s_clock_ms % period) * 1024u) / period);
+    int32_t bob = (amp * fx_sin(phase)) / 1024;
+
+    // --- scale: hatch pop, hug squeeze and chomp bounce add up -------------
+    int32_t zoom = 256;
+    if (count_down(s_pop_ms, dt_ms) > 0) {
+        zoom = 40 + (216 * fx_ease_back(progress_of(s_pop_ms, kPopMs))) / 1024;
+        bob = 0;
+    }
+    if (count_down(s_hug_ms, dt_ms) > 0) {
+        zoom += (62 * fx_sin(progress_of(s_hug_ms, kHugMs) / 2)) / 1024;
+    }
+    if (count_down(s_chomp_ms, dt_ms) > 0) {
+        const int32_t t = progress_of(s_chomp_ms, kChompMs);
+        int32_t wave = fx_sin(t * 2);            // two bites
+        if (wave < 0) wave = -wave;
+        zoom += (34 * wave * (1024 - t)) / (1024 * 1024);
+        bob -= (5 * wave) / 1024;
+    }
+
+    if (bob != s_bob_px) {
+        s_bob_px = bob;
+        lv_obj_set_style_translate_y(s_sprite, bob, LV_PART_MAIN);
+    }
+    if (zoom != s_zoom_applied) {
+        s_zoom_applied = zoom;
+        lv_obj_set_style_transform_scale(s_sprite, zoom, LV_PART_MAIN);
+    }
+
+    // Shadow: narrower when the pet is higher or smaller.
+    if (s_shadow != nullptr) {
+        const int32_t w = ((84 + bob * 3) * zoom) / 256;
+        if (w != s_shadow_w) {
+            s_shadow_w = w;
+            const int32_t sw = (w < 20) ? 20 : w;
+            lv_obj_set_width(s_shadow, sw);
+            lv_obj_set_x(s_shadow, kPetCx - sw / 2);
+        }
+    }
+
+    // --- sleeping: dim the dome and float Z's ------------------------------
+    if (s_asleep_tint != (st.asleep != 0)) {
+        s_asleep_tint = (st.asleep != 0);
+        lv_obj_set_style_bg_color(s_dome, lv_color_hex(s_asleep_tint ? 0x5B4FA8 : 0xE6FAFF),
+                                  LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(s_dome, s_asleep_tint ? 150 : 92, LV_PART_MAIN);
+    }
+    if (st.asleep && st.hatched) {
+        s_zzz_ms += dt_ms;
+        if (s_zzz_ms >= 1150u) {
+            s_zzz_ms = 0;
+            static uint8_t which = 0;
+            which = static_cast<uint8_t>((which + 1u) % 3u);
+            const lv_font_t * fonts[3] = { font_sub(), font_small(), font_medium() };
+            fx_popup(which == 2 ? "Z" : "z", kColPurple, kPetCx + 46 + which * 8, 150 - which * 6,
+                     fonts[which], 14, 1500);
+        }
+    }
+
+    // --- food flying in -----------------------------------------------------
+    if (s_food != nullptr && s_food_ms > 0) {
+        if (count_down(s_food_ms, dt_ms) == 0) {
+            lv_obj_set_hidden(s_food, true);
+            s_chomp_ms = kChompMs;
+            fx_dots(kPetCx, kPetCy + 6, 5, 0xF5B46A, 160, 230, 26, 7, 5);
+            fx_dots(kPetCx, kPetCy + 6, 5, 0xE8843C, 310, 380, 26, 7, 5);
+        } else {
+            const int32_t t = fx_ease_out(progress_of(s_food_ms, kFoodMs));
+            const int32_t x = kPetCx - kFoodSize / 2;
+            const int32_t y0 = 420, y1 = kPetCy - 8;
+            const int32_t y = y0 + ((y1 - y0) * t) / 1024 - (40 * fx_sin(t / 2)) / 1024;
+            lv_obj_set_pos(s_food, x, y);
+        }
+    }
+}
+
+void animate_egg(uint32_t dt_ms) {
+    const game::State & st = game::state();
+    if (st.hatched || s_egg == nullptr) return;
+    s_egg_idle_ms += dt_ms;
+    if (s_wobble_ms == 0 && st.hatch_progress >= 40 && s_egg_idle_ms >= 2800u) {
+        s_egg_idle_ms = 0;
+        s_wobble_ms = kWobbleMs;
+        s_wobble_amp = 3;
+    }
+    int32_t dx = 0;
+    if (count_down(s_wobble_ms, dt_ms) > 0) {
+        const int32_t t = progress_of(s_wobble_ms, kWobbleMs);
+        dx = (static_cast<int32_t>(s_wobble_amp) * fx_sin(t * 3) * (1024 - t)) / (1024 * 1024);
+    }
+    if (lv_obj_get_style_translate_x(s_egg, LV_PART_MAIN) != dx) {
+        lv_obj_set_style_translate_x(s_egg, dx, LV_PART_MAIN);
+    }
+}
+
+void animate_flies(uint32_t dt_ms) {
+    LV_UNUSED(dt_ms);
+    const bool night = (s_bg == assets::Bg::Night);
+    if (night != s_flies_on) {
+        s_flies_on = night;
+        for (lv_obj_t * fly : s_flies) {
+            if (fly != nullptr) lv_obj_set_hidden(fly, !night);
+        }
+    }
+    if (!night) return;
+    for (int i = 0; i < kFlies; ++i) {
+        lv_obj_t * fly = s_flies[i];
+        if (fly == nullptr) continue;
+        const uint32_t px = 2600u + i * 370u;
+        const uint32_t py = 1900u + i * 290u;
+        const uint32_t pt = 900u + i * 150u;
+        const int32_t x = kFlyBase[i][0] + (18 * fx_sin(static_cast<int32_t>(((s_clock_ms % px) * 1024u) / px))) / 1024;
+        const int32_t y = kFlyBase[i][1] +
+                          (10 * fx_sin(static_cast<int32_t>(((s_clock_ms % py) * 1024u) / py) + i * 200)) / 1024;
+        lv_obj_set_pos(fly, x, y);
+        const int32_t tw = fx_sin(static_cast<int32_t>(((s_clock_ms % pt) * 1024u) / pt));
+        const lv_opa_t opa = static_cast<lv_opa_t>((150 + (96 * tw) / 1024) & 0xF0);
+        if (lv_obj_get_style_bg_opa(fly, LV_PART_MAIN) != opa) {
+            lv_obj_set_style_bg_opa(fly, opa, LV_PART_MAIN);
+        }
     }
 }
 
 void stage_tick(uint32_t dt_ms) {
-    if (s_pet_hug_ms > 0) {
-        s_pet_hug_ms = (s_pet_hug_ms > dt_ms) ? (s_pet_hug_ms - dt_ms) : 0;
-        if (s_pet_hug_ms == 0) {
-            lv_obj_set_style_transform_zoom(s_sprite, 256, LV_PART_MAIN);
-        }
-    }
+    s_clock_ms += dt_ms;
 
     if (game::sprite_tick(dt_ms)) ui::sprite_refresh();
 
     if (s_evo_active) {
         s_evo_ms = (s_evo_ms > dt_ms) ? (s_evo_ms - dt_ms) : 0;
         const bool bright = ((s_evo_ms / 110u) & 1u) != 0u;
-        lv_obj_set_style_opa(s_evo_sprite, bright ? LV_OPA_COVER : LV_OPA_40, LV_PART_MAIN);
+        lv_obj_set_style_image_opa(s_evo_sprite, bright ? LV_OPA_COVER : LV_OPA_40, LV_PART_MAIN);
+        s_evo_spark_ms += dt_ms;
+        if (s_evo_spark_ms >= 380u) {
+            s_evo_spark_ms = 0;
+            const int32_t a = static_cast<int32_t>(fx_rand(360));
+            BurstSpec spec;
+            spec.x = static_cast<lv_coord_t>(kPetCx + (104 * fx_sin(((a + 90) * 1024) / 360)) / 1024);
+            spec.y = static_cast<lv_coord_t>(225 + (104 * fx_sin((a * 1024) / 360)) / 1024);
+            spec.count = 2;
+            spec.angle_min = static_cast<int16_t>(a - 30);
+            spec.angle_max = static_cast<int16_t>(a + 30);
+            spec.gravity = 1;
+            spec.size = 22;
+            fx_burst(fx_rand(3) == 0 ? Icon::Star : Icon::Sparkle, spec);
+        }
         if (s_evo_ms == 0u) {
             s_evo_active = false;
             ui::show(Screen::Stage);
@@ -651,6 +936,25 @@ void stage_tick(uint32_t dt_ms) {
 
     update_background(false);
     sync_stage_widgets(false);
+
+    // XP rim glide.
+    if (s_xp_shown >= 0 && s_xp_shown != s_xp_target) {
+        int32_t step = (s_xp_target - s_xp_shown) / 6;
+        if (step == 0) step = (s_xp_target > s_xp_shown) ? 1 : -1;
+        s_xp_shown += step;
+        lv_arc_set_angles(s_xp_arc, kXpStart, kXpStart + ((kXpEnd - kXpStart) * s_xp_shown) / 1600);
+    }
+
+    // Level badge flash after a level-up.
+    if (s_level_flash_ms > 0) {
+        count_down(s_level_flash_ms, dt_ms);
+        const bool hot = ((s_level_flash_ms / 100u) & 1u) != 0u && s_level_flash_ms > 0;
+        lv_obj_set_style_text_color(s_level, lv_color_hex(hot ? 0xFFFFFF : kColGold), LV_PART_MAIN);
+    }
+
+    animate_pet(dt_ms);
+    animate_egg(dt_ms);
+    animate_flies(dt_ms);
 }
 
 bool stage_key(Key key, uint32_t param) {
@@ -671,11 +975,10 @@ bool stage_key(Key key, uint32_t param) {
 
         case Key::B:
             if (!game::state().hatched) {
-                game::apply(game::Action::HatchTap, 0);
-                if (!game::state().hatched) toast("TAP TO HATCH!", kColGold);
+                egg_tap();
             } else if (game::apply(game::Action::FeedFavorite, 0)) {
                 toast("YUMMY!", kColGold);
-                particle_spawn(Icon::Heart, kColPink);
+                stage_fx(StageFx::Feed);
             } else {
                 toast("NOT ENOUGH COINS", kColRed);
             }
@@ -689,7 +992,7 @@ bool stage_key(Key key, uint32_t param) {
         case Key::Shake:
             if (game::apply(game::Action::Clean, 0)) {
                 toast("SPLASH!", kColBlue);
-                particle_spawn(Icon::Sparkle, kColBlue);
+                stage_fx(StageFx::Clean);
             }
             return true;
 
@@ -703,6 +1006,92 @@ bool stage_key(Key key, uint32_t param) {
 }
 
 }  // namespace
+
+void stage_fx(StageFx fx) {
+    if (s_content == nullptr) return;
+    BurstSpec spec;
+    spec.x = kPetCx;
+    spec.y = kPetCy - 30;
+    switch (fx) {
+        case StageFx::Hatch:
+            fx_flash(0xFFFFFF, 380, 220);
+            fx_ring(kPetCx, 194, kColGold, 24, 170, 640, 5);
+            fx_confetti(kPetCx, 196, 24, 170);
+            spec.y = 194;
+            spec.count = 8;
+            spec.angle_min = 0;
+            spec.angle_max = 359;
+            spec.speed_min = 20;
+            spec.speed_max = 38;
+            spec.gravity = 3;
+            fx_burst(Icon::Sparkle, spec);
+            s_pop_ms = kPopMs;
+            break;
+
+        case StageFx::LevelUp: {
+            fx_ring(kPetCx, kPetCy, kColGold, 50, 150, 620, 5);
+            fx_confetti(kPetCx, kPetCy - 40, 18, 140);
+            spec.count = 4;
+            spec.size = 22;
+            fx_burst(Icon::Star, spec);
+            s_level_flash_ms = 700;
+            s_pop_ms = 0;
+            s_hug_ms = kHugMs;
+            break;
+        }
+
+        case StageFx::Happy:
+            spec.count = 3;
+            spec.angle_min = 235;
+            spec.angle_max = 305;
+            spec.speed_min = 14;
+            spec.speed_max = 26;
+            spec.gravity = 2;
+            spec.size = 22;
+            fx_burst(Icon::Heart, spec);
+            fx_ring(kPetCx, kPetCy, kColPink, 36, 92, 460, 3);
+            break;
+
+        case StageFx::Hug:
+            spec.count = 6;
+            spec.angle_min = 200;
+            spec.angle_max = 340;
+            spec.speed_min = 16;
+            spec.speed_max = 32;
+            spec.gravity = 3;
+            fx_burst(Icon::Heart, spec);
+            s_hug_ms = kHugMs;
+            break;
+
+        case StageFx::Feed:
+            if (s_food != nullptr && game::state().hatched) {
+                lv_obj_set_pos(s_food, kPetCx - kFoodSize / 2, 420);
+                lv_obj_set_hidden(s_food, false);
+                lv_obj_move_to_index(s_food, -1);
+                s_food_ms = kFoodMs;
+            }
+            break;
+
+        case StageFx::Clean:
+            fx_dots(kPetCx, 262, 12, 0x9BE7FF, 235, 305, 30, -2, 10, true);
+            spec.count = 3;
+            spec.size = 20;
+            fx_burst(Icon::Sparkle, spec);
+            break;
+
+        case StageFx::Heal:
+            fx_ring(kPetCx, kPetCy, kColGreen, 40, 128, 560, 4);
+            spec.count = 4;
+            spec.size = 20;
+            spec.gravity = 1;
+            fx_burst(Icon::Heal, spec);
+            break;
+    }
+}
+
+void stage_queue_fx(StageFx fx) {
+    s_pending_fx |= 1u << static_cast<uint32_t>(fx);
+}
 
 const ScreenApi & stage_api(void) {
     static const ScreenApi api = { stage_create, stage_enter, stage_tick, stage_key };

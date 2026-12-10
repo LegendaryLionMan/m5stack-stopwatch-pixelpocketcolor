@@ -15,6 +15,8 @@
 #include "ui/ui_main.h"
 #include "ui/ui_theme.h"
 #include "ui/ui_widgets.h"
+#include "ui/ui_fx.h"
+#include "ui/ui_sprite.h"
 
 namespace stopwatch {
 namespace ui {
@@ -72,6 +74,24 @@ lv_obj_t * s_result_body = nullptr;
 int s_selected_pad = 0;
 bool s_result_shown = false;
 
+// --- animation state --------------------------------------------------------
+constexpr lv_coord_t kCatcherBox = 160;      // shared sprite buffer edge
+constexpr int32_t kCatcherScale = 102;       // 160 px * 102/256 ~= 64 px
+constexpr lv_coord_t kCatcherSize = 64;
+constexpr uint32_t kResultPopMs = 420;
+constexpr uint32_t kResultCountMs = 700;
+
+lv_obj_t * s_result_stars[3] = {nullptr, nullptr, nullptr};
+lv_obj_t * s_timing_glow = nullptr;
+uint32_t s_shake_ms = 0;          // field / ring shake after a bomb or miss
+uint32_t s_result_ms = 0;         // time since the result card opened
+uint32_t s_pad_press_ms[4] = {0, 0, 0, 0};
+int8_t s_last_lit = -1;
+uint8_t s_stars_earned = 0;
+uint32_t s_clock_ms = 0;
+int32_t s_item_spin = 0;
+uint8_t s_last_combo = 0;
+
 // ---------------------------------------------------------------------------
 //  Helpers
 // ---------------------------------------------------------------------------
@@ -104,19 +124,16 @@ void on_timing_tapped(lv_event_t * e) {
     const game::MiniGameState & mg = game::minigame_state();
     if (!mg.active || mg.kind != game::MiniGameKind::TimingStrike) return;
 
-    // During the pause between rounds the engine ignores the strike; only
-    // report a result when the strike was actually scored.
-    const uint32_t score_before = mg.score;
-    const uint8_t round_before = mg.round;
+    // Feedback (HIT / MISS popups) follows the engine's ToneCoin / ToneFail
+    // events, so a strike ignored during the pause between rounds shows
+    // nothing (NEW-10).
     game::minigame_input(game::Action::MiniTimingHit, 0);
-    const bool scored = mg.score != score_before;
-    const bool counted = scored || mg.round != round_before || !mg.active;
-    if (counted) toast(scored ? "PERFECT!" : "MISS", scored ? kColGold : kColRed);
 }
 
 void on_pad_clicked(lv_event_t * e) {
     const intptr_t pad = (intptr_t)lv_event_get_user_data(e);
     s_selected_pad = static_cast<int>(pad & 0x03);
+    s_pad_press_ms[s_selected_pad] = 220;
     game::minigame_input(game::Action::MiniMemoryPad, (uint32_t)pad);
 }
 
@@ -172,10 +189,27 @@ void minigame_create(lv_obj_t * parent) {
     s_berry = layer(parent);
     lv_obj_set_hidden(s_berry, true);
 
-    s_berry_field = card(s_berry, kFieldX, kFieldY, kFieldW, kFieldH, kColBgSoft, 34);
-    lv_obj_set_style_clip_corner(s_berry_field, true, LV_PART_MAIN);
-    lv_obj_set_style_border_color(s_berry_field, lv_color_hex(kColTrack), LV_PART_MAIN);
-    lv_obj_set_style_border_width(s_berry_field, 2, LV_PART_MAIN);
+    s_berry_field = card(s_berry, kFieldX, kFieldY, kFieldW, kFieldH, 0x2F64C8, 34);
+    lv_obj_set_style_bg_grad_color(s_berry_field, lv_color_hex(0x9ADCFF), LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_dir(s_berry_field, LV_GRAD_DIR_VER, LV_PART_MAIN);
+    lv_obj_set_style_border_color(s_berry_field, lv_color_hex(0x9BE7FF), LV_PART_MAIN);
+    lv_obj_set_style_border_opa(s_berry_field, 170, LV_PART_MAIN);
+    lv_obj_set_style_border_width(s_berry_field, 3, LV_PART_MAIN);
+
+    // Floor strip and a few background clouds (static: drawn once).
+    lv_obj_t * floor = card(s_berry_field, 0, kFieldH - 30, kFieldW, 30, 0x2E9E5B, 0);
+    lv_obj_set_style_bg_grad_color(floor, lv_color_hex(0x1E6B43), LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_dir(floor, LV_GRAD_DIR_VER, LV_PART_MAIN);
+    lv_obj_set_style_border_side(floor, LV_BORDER_SIDE_TOP, LV_PART_MAIN);
+    lv_obj_set_style_border_color(floor, lv_color_hex(0x7FE3A0), LV_PART_MAIN);
+    lv_obj_set_style_border_width(floor, 3, LV_PART_MAIN);
+    lv_obj_set_clickable(floor, false);
+    static const lv_coord_t kClouds[3][3] = { {34, 26, 58}, {196, 44, 72}, {118, 86, 46} };
+    for (const auto & c : kClouds) {
+        lv_obj_t * cloud = card(s_berry_field, c[0], c[1], c[2], c[2] / 3, 0xFFFFFF, LV_RADIUS_CIRCLE);
+        lv_obj_set_style_bg_opa(cloud, 120, LV_PART_MAIN);
+        lv_obj_set_clickable(cloud, false);
+    }
 
     s_berry_touch = lv_obj_create(s_berry_field);
     lv_obj_remove_style_all(s_berry_touch);
@@ -189,12 +223,23 @@ void minigame_create(lv_obj_t * parent) {
     lv_obj_add_event_cb(s_berry_touch, on_field_touch, LV_EVENT_PRESSING, nullptr);
 
     // Children of s_berry_field use local coordinates padded inside rounded walls.
-    s_berry_item = icon_image(s_berry_field, Icon::Sparkle, 0, 36);
+    s_berry_item = icon_image(s_berry_field, Icon::Berry, 0, 36);
     if (s_berry_item != nullptr) {
         lv_obj_set_clickable(s_berry_item, false);
+        lv_obj_set_style_transform_pivot_x(s_berry_item, 18, LV_PART_MAIN);
+        lv_obj_set_style_transform_pivot_y(s_berry_item, 18, LV_PART_MAIN);
     }
 
-    s_berry_pet = icon_image(s_berry_field, Icon::Star, 0, kFieldIconSize);
+    // The catcher is the player's own pet (the shared sprite, scaled down);
+    // a star stands in if the sprite pool is full.
+    s_berry_pet = sprite_create(s_berry_field);
+    if (s_berry_pet != nullptr) {
+        lv_obj_set_style_transform_pivot_x(s_berry_pet, kCatcherBox / 2, LV_PART_MAIN);
+        lv_obj_set_style_transform_pivot_y(s_berry_pet, kCatcherBox / 2, LV_PART_MAIN);
+        lv_obj_set_style_transform_scale(s_berry_pet, kCatcherScale, LV_PART_MAIN);
+    } else {
+        s_berry_pet = icon_image(s_berry_field, Icon::Star, 0, kFieldIconSize);
+    }
     if (s_berry_pet != nullptr) {
         lv_obj_set_clickable(s_berry_pet, false);
     }
@@ -215,6 +260,20 @@ void minigame_create(lv_obj_t * parent) {
     s_timing = layer(parent);
     lv_obj_set_hidden(s_timing, true);
     lv_obj_set_clickable(s_timing, false);
+
+    s_timing_glow = lv_arc_create(s_timing);
+    lv_obj_set_size(s_timing_glow, kRingSize + 16, kRingSize + 16);
+    lv_obj_set_pos(s_timing_glow, kRingX - 8, kRingY - 8);
+    lv_obj_remove_style(s_timing_glow, nullptr, LV_PART_KNOB);
+    lv_obj_set_style_bg_opa(s_timing_glow, LV_OPA_TRANSP, LV_PART_MAIN);
+    lv_obj_set_style_arc_opa(s_timing_glow, LV_OPA_TRANSP, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(s_timing_glow, kRingStroke + 16, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(s_timing_glow, lv_color_hex(kColGold), LV_PART_INDICATOR);
+    lv_obj_set_style_arc_opa(s_timing_glow, 60, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_rounded(s_timing_glow, false, LV_PART_INDICATOR);
+    lv_obj_set_clickable(s_timing_glow, false);
+    lv_arc_set_bg_angles(s_timing_glow, 0, 360);
+    lv_arc_set_angles(s_timing_glow, 0, 0);
 
     s_timing_arc = lv_arc_create(s_timing);
     lv_obj_set_size(s_timing_arc, kRingSize, kRingSize);
@@ -284,6 +343,10 @@ void minigame_create(lv_obj_t * parent) {
         const lv_coord_t y = 108 + (i / 2) * 114;
 
         lv_obj_t * pad = card(s_memory, x, y, 106, 106, kColCard, LV_RADIUS_CIRCLE);
+        lv_obj_set_style_bg_color(pad, lv_color_mix(lv_color_hex(kMemColors[i]),
+                                                    lv_color_hex(kColCard), 112), LV_PART_MAIN);
+        lv_obj_set_style_transform_pivot_x(pad, 53, LV_PART_MAIN);
+        lv_obj_set_style_transform_pivot_y(pad, 53, LV_PART_MAIN);
         lv_obj_set_style_border_color(pad, lv_color_hex(kMemColors[i]), LV_PART_MAIN);
         lv_obj_set_style_border_width(pad, 3, LV_PART_MAIN);
         lv_obj_set_clickable(pad, true);
@@ -336,17 +399,31 @@ void minigame_create(lv_obj_t * parent) {
     lv_obj_set_style_border_width(s_result, 2, LV_PART_MAIN);
     show_result(false);
 
+    lv_obj_set_style_transform_pivot_x(s_result, 145, LV_PART_MAIN);
+    lv_obj_set_style_transform_pivot_y(s_result, 94, LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_color(s_result, lv_color_hex(0x15192E), LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_dir(s_result, LV_GRAD_DIR_VER, LV_PART_MAIN);
+
     s_result_title = make_label(s_result, "TIME UP!", font_large(), kColGold);
     lv_obj_set_width(s_result_title, 260);
     lv_obj_set_style_text_align(s_result_title, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-    lv_obj_align(s_result_title, LV_ALIGN_TOP_MID, 0, 22);
+    lv_obj_align(s_result_title, LV_ALIGN_TOP_MID, 0, 14);
+
+    for (int i = 0; i < 3; ++i) {
+        const lv_coord_t edge = (i == 1) ? 34 : 28;
+        s_result_stars[i] = icon_image(s_result, Icon::Star, 0, edge);
+        if (s_result_stars[i] == nullptr) continue;
+        lv_obj_set_clickable(s_result_stars[i], false);
+        lv_obj_set_pos(s_result_stars[i], 145 - 17 + (i - 1) * 40 + (34 - edge) / 2,
+                       (i == 1) ? 50 : 55);
+    }
 
     s_result_body = make_label(s_result, "", font_small(), kColText);
     lv_obj_set_width(s_result_body, 260);
     lv_obj_set_style_text_align(s_result_body, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-    lv_obj_align(s_result_body, LV_ALIGN_TOP_MID, 0, 64);
+    lv_obj_align(s_result_body, LV_ALIGN_TOP_MID, 0, 90);
 
-    text_button(s_result, "OK", (290 - 148) / 2, 118, 148, 46, kColGreen, kColTextDark,
+    text_button(s_result, "OK", (290 - 148) / 2, 124, 148, 46, kColGreen, kColTextDark,
                 on_result_ok, nullptr);
 }
 
@@ -359,6 +436,15 @@ void minigame_enter(Screen screen) {
     show_result(false);
     s_result_shown = false;
     s_selected_pad = 0;
+    s_shake_ms = 0;
+    s_result_ms = 0;
+    s_last_lit = -1;
+    s_last_combo = game::minigame_state().combo;
+    for (uint32_t & ms : s_pad_press_ms) ms = 0;
+    lv_obj_set_style_translate_x(s_berry_field, 0, LV_PART_MAIN);
+    lv_obj_set_style_translate_x(s_timing, 0, LV_PART_MAIN);
+    lv_obj_set_style_transform_scale(s_result, 256, LV_PART_MAIN);
+    ui::sprite_refresh();
 
     switch (mg.kind) {
         case game::MiniGameKind::BerryCatch:
@@ -380,33 +466,100 @@ void minigame_enter(Screen screen) {
     update_header();
 }
 
-void minigame_tick(uint32_t dt_ms) {
-    LV_UNUSED(dt_ms);
+uint8_t stars_for(const game::MiniGameState & mg) {
+    uint32_t s = mg.score;
+    uint32_t two = 6, three = 12;
+    if (mg.kind == game::MiniGameKind::TimingStrike) { two = 3; three = 5; }
+    if (mg.kind == game::MiniGameKind::RetroMemory) { s = mg.combo; two = 3; three = 6; }  // rounds won
+    if (s >= three) return 3;
+    if (s >= two) return 2;
+    return (s > 0) ? 1 : 0;
+}
 
+/// Screen-space centre of the Berry Catch catcher.
+lv_point_t catcher_center(const game::MiniGameState & mg) {
+    const lv_coord_t span_x = kFieldW - kFieldPadX * 2 - kCatcherSize;
+    lv_point_t pt;
+    pt.x = kFieldX + kFieldPadX + (mg.pet_x * span_x) / 100 + kCatcherSize / 2;
+    pt.y = kFieldY + kFieldH - 30 - kCatcherSize / 2;
+    return pt;
+}
+
+void tick_result(uint32_t dt_ms, const game::MiniGameState & mg) {
+    if (!s_result_shown) return;
+    if (s_result_ms > kResultPopMs + kResultCountMs + 400u) return;
+    s_result_ms += dt_ms;
+    const int32_t pop = (s_result_ms >= kResultPopMs)
+                            ? 1024 : static_cast<int32_t>((s_result_ms * 1024u) / kResultPopMs);
+    lv_obj_set_style_transform_scale(s_result, 128 + (128 * fx_ease_back(pop)) / 1024, LV_PART_MAIN);
+
+    // Count the rewards up, then light the stars one by one.
+    const uint32_t c = (s_result_ms > kResultPopMs) ? (s_result_ms - kResultPopMs) : 0u;
+    const uint32_t f = (c >= kResultCountMs) ? 1024u : (c * 1024u) / kResultCountMs;
+    char buf[48];
+    snprintf(buf, sizeof(buf), "XP +%lu   COINS +%lu",
+             static_cast<unsigned long>((mg.xp * f) / 1024u),
+             static_cast<unsigned long>((mg.coins * f) / 1024u));
+    set_label_text_if_changed(s_result_body, buf);
+    for (int i = 0; i < 3; ++i) {
+        if (s_result_stars[i] == nullptr) continue;
+        const uint32_t at = kResultPopMs + 160u * static_cast<uint32_t>(i);
+        const bool lit = (i < s_stars_earned) && s_result_ms >= at;
+        const bool was = (i < s_stars_earned) && (s_result_ms - dt_ms) >= at;
+        lv_obj_set_style_image_recolor_opa(s_result_stars[i], lit ? LV_OPA_TRANSP : 200, LV_PART_MAIN);
+        if (lit && !was) {
+            lv_area_t a;
+            lv_obj_get_coords(s_result_stars[i], &a);
+            fx_ring((a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2, kColGold, 10, 34, 380, 3);
+        }
+    }
+}
+
+void minigame_tick(uint32_t dt_ms) {
     const game::MiniGameState & mg = game::minigame_state();
     char buf[48];
+    s_clock_ms += dt_ms;
 
     update_header();
+
+    // Shake after a bomb / miss: a decaying horizontal wiggle.
+    if (s_shake_ms > 0) {
+        s_shake_ms = (s_shake_ms > dt_ms) ? (s_shake_ms - dt_ms) : 0;
+        const int32_t t = static_cast<int32_t>(((320u - s_shake_ms) * 1024u) / 320u);
+        const lv_coord_t dx = static_cast<lv_coord_t>((8 * fx_sin(t * 4) * (1024 - t)) / (1024 * 1024));
+        lv_obj_t * target = (mg.kind == game::MiniGameKind::BerryCatch) ? s_berry_field : s_timing;
+        lv_obj_set_style_translate_x(target, s_shake_ms > 0 ? dx : 0, LV_PART_MAIN);
+    }
+
+    tick_result(dt_ms, mg);
 
     // --- Berry Catch (local coordinates inside s_berry_field) -------------
     if (mg.kind == game::MiniGameKind::BerryCatch) {
         const lv_coord_t span_x = kFieldW - kFieldPadX * 2 - kFieldIconSize;
-        const lv_coord_t span_y = kFieldH - 54;
+        const lv_coord_t span_y = kFieldH - 64;
 
         if (s_berry_item != nullptr) {
             lv_obj_set_pos(s_berry_item,
                            kFieldPadX + (mg.item_x * span_x) / 100,
                            8 + (mg.item_y * span_y) / 100);
-            const lv_image_dsc_t * dsc = icon((mg.item_kind == 0) ? Icon::Sparkle : Icon::Skull);
+            const lv_image_dsc_t * dsc = icon((mg.item_kind == 0) ? Icon::Berry : Icon::Skull);
             if (dsc != nullptr && lv_image_get_src(s_berry_item) != dsc) {
                 lv_image_set_src(s_berry_item, dsc);
+            }
+            // Falling items sway a little (rotation in 0.1 degree units).
+            const int32_t sway = (120 * fx_sin(static_cast<int32_t>((s_clock_ms % 900u) * 1024u / 900u))) / 1024;
+            if (sway != s_item_spin) {
+                s_item_spin = sway;
+                lv_obj_set_style_transform_rotation(s_berry_item, sway, LV_PART_MAIN);
             }
         }
 
         if (s_berry_pet != nullptr) {
-            lv_obj_set_pos(s_berry_pet,
-                           kFieldPadX + (mg.pet_x * span_x) / 100,
-                           kFieldH - kFieldIconSize - 6);
+            const lv_coord_t cspan = kFieldW - kFieldPadX * 2 - kCatcherSize;
+            const lv_coord_t cx = kFieldPadX + (mg.pet_x * cspan) / 100 + kCatcherSize / 2;
+            const lv_coord_t cy = kFieldH - 30 - kCatcherSize / 2 + 6;
+            const lv_coord_t box = lv_obj_get_style_width(s_berry_pet, LV_PART_MAIN);
+            lv_obj_set_pos(s_berry_pet, cx - box / 2, cy - box / 2);
         }
 
         const uint32_t percent = (mg.time_left_ms * 100u) / kBerryDurationMs;
@@ -416,6 +569,11 @@ void minigame_tick(uint32_t dt_ms) {
     // --- Pixel Timing Strike (0 deg = 3 o'clock clockwise, matching LVGL) -
     if (mg.kind == game::MiniGameKind::TimingStrike) {
         lv_arc_set_angles(s_timing_arc, mg.sweet_start, mg.sweet_end);
+        lv_arc_set_angles(s_timing_glow, mg.sweet_start, mg.sweet_end);
+        // The sweet spot breathes so the eye finds it.
+        const int32_t breath = fx_sin(static_cast<int32_t>((s_clock_ms % 1100u) * 1024u / 1100u));
+        lv_obj_set_style_arc_opa(s_timing_glow, static_cast<lv_opa_t>(54 + (40 * breath) / 1024),
+                                 LV_PART_INDICATOR);
 
         const float rad = (float)mg.cursor_deg * 3.14159265f / 180.0f;
         const float px = (float)kRingCx + (float)kRingRadius * cosf(rad);
@@ -428,11 +586,33 @@ void minigame_tick(uint32_t dt_ms) {
 
     // --- Retro Memory ------------------------------------------------------
     if (mg.kind == game::MiniGameKind::RetroMemory) {
+        if (mg.combo > s_last_combo) minigame_fx(true);   // round won
+        s_last_combo = mg.combo;
+        if (mg.lit_pad != s_last_lit) {
+            s_last_lit = mg.lit_pad;
+            if (mg.lit_pad >= 0 && mg.lit_pad < 4) {
+                const int i = mg.lit_pad;
+                const lv_coord_t px = 120 + (i % 2) * 122 + 53;
+                const lv_coord_t py = 108 + (i / 2) * 114 + 53;
+                fx_ring(px, py, kMemColors[i], 50, 74, 360, 4);
+                s_pad_press_ms[i] = 220;
+            }
+        }
         for (int i = 0; i < 4; ++i) {
             if (s_mem_pads[i] == nullptr) continue;
             const bool lit = (mg.lit_pad == i);
-            lv_obj_set_style_bg_color(s_mem_pads[i],
-                                      lv_color_hex(lit ? kMemColors[i] : kColCard), LV_PART_MAIN);
+            const lv_color_t idle = lv_color_mix(lv_color_hex(kMemColors[i]), lv_color_hex(kColCard), 112);
+            lv_obj_set_style_bg_color(s_mem_pads[i], lit ? lv_color_hex(kMemColors[i]) : idle,
+                                      LV_PART_MAIN);
+            int32_t scale = 256;
+            if (s_pad_press_ms[i] > 0) {
+                s_pad_press_ms[i] = (s_pad_press_ms[i] > dt_ms) ? (s_pad_press_ms[i] - dt_ms) : 0;
+                const int32_t t = static_cast<int32_t>(((220u - s_pad_press_ms[i]) * 1024u) / 220u);
+                scale = 256 - (22 * fx_sin(t / 2)) / 1024;
+            }
+            if (lv_obj_get_style_transform_scale_x(s_mem_pads[i], LV_PART_MAIN) != scale) {
+                lv_obj_set_style_transform_scale(s_mem_pads[i], scale, LV_PART_MAIN);
+            }
             const bool selected = (!mg.showing && mg.active && s_selected_pad == i);
             lv_obj_set_style_border_color(s_mem_pads[i],
                                           lv_color_hex(selected ? kColText : kMemColors[i]),
@@ -453,9 +633,16 @@ void minigame_tick(uint32_t dt_ms) {
     // --- result ------------------------------------------------------------
     if (!mg.active && !s_result_shown) {
         s_result_shown = true;
-        snprintf(buf, sizeof(buf), "XP +%lu   COINS +%lu",
-                 (unsigned long)mg.xp, (unsigned long)mg.coins);
-        set_label_text_if_changed(s_result_body, buf);
+        s_result_ms = 0;
+        s_stars_earned = stars_for(mg);
+        lv_obj_set_style_transform_scale(s_result, 128, LV_PART_MAIN);
+        set_label_text_if_changed(s_result_body, "XP +0   COINS +0");
+        for (lv_obj_t * star : s_result_stars) {
+            if (star == nullptr) continue;
+            lv_obj_set_style_image_recolor(star, lv_color_hex(0x2A3350), LV_PART_MAIN);
+            lv_obj_set_style_image_recolor_opa(star, 200, LV_PART_MAIN);
+        }
+        if (s_stars_earned >= 2) fx_confetti(234, 150, s_stars_earned == 3 ? 26 : 14, 160);
         const char * title = "TIME UP!";
         if (mg.kind == game::MiniGameKind::TimingStrike) {
             title = "ROUND OVER!";
@@ -522,6 +709,77 @@ bool minigame_key(Key key, uint32_t param) {
 }
 
 }  // namespace
+
+void minigame_fx(bool good) {
+    if (s_root == nullptr) return;
+    const game::MiniGameState & mg = game::minigame_state();
+    switch (mg.kind) {
+        case game::MiniGameKind::BerryCatch: {
+            const lv_point_t c = catcher_center(mg);
+            if (good) {
+                BurstSpec spec;
+                spec.x = c.x;
+                spec.y = c.y - 20;
+                spec.count = 3;
+                spec.angle_min = 230;
+                spec.angle_max = 310;
+                spec.speed_min = 14;
+                spec.speed_max = 24;
+                spec.gravity = 4;
+                spec.life_ms = 700;
+                spec.size = 18;
+                fx_burst(Icon::Sparkle, spec);
+                fx_dots(c.x, c.y - 16, 6, 0xFF8FB0, 200, 340, 28, 8, 5);
+                fx_popup("+1", kColGold, c.x, c.y - 52, font_medium(), 0, 800);
+            } else {
+                fx_dots(c.x, c.y - 16, 8, 0x9AA3B5, 180, 360, 32, 6, 7);
+                fx_popup("OUCH!", kColRed, c.x, c.y - 52, font_sub(), 0, 800);
+                fx_flash(kColRed, 220, 70);
+                s_shake_ms = 320;
+            }
+            break;
+        }
+        case game::MiniGameKind::TimingStrike: {
+            const float rad = static_cast<float>(mg.cursor_deg) * 3.14159265f / 180.0f;
+            const lv_coord_t px = static_cast<lv_coord_t>(kRingCx + kRingRadius * cosf(rad));
+            const lv_coord_t py = static_cast<lv_coord_t>(kRingCy + kRingRadius * sinf(rad));
+            if (good) {
+                fx_ring(px, py, kColGold, 12, 52, 420, 4);
+                fx_ring(kRingCx, kRingCy, kColGold, kRingSize / 2 - 4, kRingSize / 2 + 26, 480, 3);
+                BurstSpec spec;
+                spec.x = px;
+                spec.y = py;
+                spec.count = 4;
+                spec.angle_min = 0;
+                spec.angle_max = 359;
+                spec.speed_min = 12;
+                spec.speed_max = 24;
+                spec.gravity = 2;
+                spec.life_ms = 700;
+                spec.size = 18;
+                fx_burst(Icon::Star, spec);
+                const char * word = (mg.combo >= 3) ? "PERFECT!" : (mg.combo == 2 ? "GREAT!" : "HIT!");
+                fx_popup(word, kColGold, kRingCx, kRingCy - 46, font_medium(), 0, 760);
+            } else {
+                fx_ring(px, py, kColRed, 12, 40, 320, 3);
+                fx_popup("MISS", kColRed, kRingCx, kRingCy - 46, font_medium(), 0, 700);
+                s_shake_ms = 320;
+            }
+            break;
+        }
+        case game::MiniGameKind::RetroMemory:
+            if (good) {
+                fx_popup("NICE!", kColGreen, 234, 228, font_medium(), 0, 760);
+                fx_confetti(234, 228, 10, 200);
+            } else {
+                fx_popup("OOPS!", kColRed, 234, 228, font_medium(), 0, 760);
+                fx_flash(kColRed, 220, 70);
+            }
+            break;
+        default:
+            break;
+    }
+}
 
 const ScreenApi & minigame_api(void) {
     static const ScreenApi api = { minigame_create, minigame_enter, minigame_tick, minigame_key };

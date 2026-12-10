@@ -13,6 +13,7 @@
 #include "ui/ui_main.h"
 #include "ui/ui_theme.h"
 #include "ui/ui_widgets.h"
+#include "ui/ui_fx.h"
 
 namespace stopwatch {
 namespace ui {
@@ -22,7 +23,28 @@ lv_obj_t * s_portrait = nullptr;
 lv_obj_t * s_name = nullptr;
 lv_obj_t * s_type = nullptr;
 lv_obj_t * s_passive = nullptr;
+lv_obj_t * s_frame = nullptr;
+lv_obj_t * s_halo = nullptr;
 int s_index = 0;
+
+// --- animation --------------------------------------------------------------
+constexpr int kTwinkles = 10;
+constexpr uint32_t kSwapOutMs = 120;
+constexpr uint32_t kSwapInMs = 300;
+constexpr lv_coord_t kMedalCx = 234;
+constexpr lv_coord_t kMedalCy = 167;
+// Points of light around the dial (outside the cards, inside the round glass).
+const lv_coord_t kTwinkle[kTwinkles][2] = {
+    {66, 150}, {396, 134}, {54, 236}, {410, 226}, {116, 112},
+    {354, 104}, {72, 300}, {398, 302}, {150, 210}, {318, 214},
+};
+lv_obj_t * s_twinkles[kTwinkles] = {nullptr};
+uint32_t s_clock_ms = 0;
+uint32_t s_swap_ms = 0;          // carousel transition, counts up
+int s_swap_dir = 0;              // -1 / +1 while a transition runs
+bool s_swapped = false;          // the new species has been applied
+uint32_t s_halo_ms = 0;
+int32_t s_bob_px = 0x7FFF;
 
 void refresh() {
     const game::SpeciesInfo & info = game::species_info(static_cast<game::Species>(s_index));
@@ -42,7 +64,18 @@ void move(int delta) {
     s_index += delta;
     while (s_index < 0) s_index += game::kSpeciesCount;
     while (s_index >= game::kSpeciesCount) s_index -= game::kSpeciesCount;
-    refresh();
+    // Shrink the old portrait away, then pop the new one in (title_tick).
+    s_swap_dir = (delta < 0) ? -1 : 1;
+    s_swap_ms = 0;
+    s_swapped = false;
+}
+
+void set_card_offset(lv_coord_t dx, lv_opa_t opa) {
+    lv_obj_t * labels[3] = { s_name, s_type, s_passive };
+    for (lv_obj_t * l : labels) {
+        lv_obj_set_style_translate_x(l, dx, LV_PART_MAIN);
+        lv_obj_set_style_text_opa(l, opa, LV_PART_MAIN);
+    }
 }
 
 void on_left(lv_event_t * e) {
@@ -92,7 +125,23 @@ void title_create(lv_obj_t * parent) {
     lv_obj_align(logo2, LV_ALIGN_TOP_MID, 0, 29);
 
     // Circular 114x114 portrait medallion showcasing a 2x-scaled 96x96 companion.
+    // Soft halo ring that pulses out from the medallion.
+    s_halo = card(root, kMedalCx - 57, kMedalCy - 57, 114, 114, kColBg, LV_RADIUS_CIRCLE);
+    lv_obj_set_style_bg_opa(s_halo, LV_OPA_TRANSP, LV_PART_MAIN);
+    lv_obj_set_style_border_color(s_halo, lv_color_hex(kColCyan), LV_PART_MAIN);
+    lv_obj_set_style_border_width(s_halo, 3, LV_PART_MAIN);
+    lv_obj_set_style_border_opa(s_halo, LV_OPA_TRANSP, LV_PART_MAIN);
+    lv_obj_set_clickable(s_halo, false);
+
+    for (int i = 0; i < kTwinkles; ++i) {
+        lv_obj_t * tw = card(root, kTwinkle[i][0] - 3, kTwinkle[i][1] - 3, 6, 6,
+                             (i % 3 == 0) ? kColGold : 0xDDE8FF, 1);
+        lv_obj_set_clickable(tw, false);
+        s_twinkles[i] = tw;
+    }
+
     lv_obj_t * portrait_frame = card(root, 177, 110, 114, 114, kColBgSoft, LV_RADIUS_CIRCLE);
+    s_frame = portrait_frame;
     lv_obj_set_style_bg_opa(portrait_frame, 230, LV_PART_MAIN);
     lv_obj_set_style_border_color(portrait_frame, lv_color_hex(kColCyan), LV_PART_MAIN);
     lv_obj_set_style_border_width(portrait_frame, 2, LV_PART_MAIN);
@@ -102,6 +151,8 @@ void title_create(lv_obj_t * parent) {
     lv_obj_set_size(s_portrait, 96, 96);
     lv_image_set_inner_align(s_portrait, LV_IMAGE_ALIGN_STRETCH);
     lv_obj_center(s_portrait);
+    lv_obj_set_style_transform_pivot_x(s_portrait, 48, LV_PART_MAIN);
+    lv_obj_set_style_transform_pivot_y(s_portrait, 48, LV_PART_MAIN);
 
     lv_obj_t * pet_card = card(root, 90, 232, 288, 72, kColBgSoft, 36);
     lv_obj_set_style_bg_opa(pet_card, 230, LV_PART_MAIN);
@@ -148,10 +199,80 @@ void title_enter(Screen screen) {
     LV_UNUSED(screen);
     ui::set_background(assets::Bg::Title);
     refresh();
+    s_swap_dir = 0;
+    s_halo_ms = 0;
+    s_bob_px = 0x7FFF;
+    lv_obj_set_style_transform_scale(s_portrait, 256, LV_PART_MAIN);
+    lv_obj_set_style_image_opa(s_portrait, LV_OPA_COVER, LV_PART_MAIN);
+    set_card_offset(0, LV_OPA_COVER);
 }
 
 void title_tick(uint32_t dt_ms) {
-    LV_UNUSED(dt_ms);
+    s_clock_ms += dt_ms;
+
+    // --- carousel transition ------------------------------------------------
+    if (s_swap_dir != 0) {
+        s_swap_ms += dt_ms;
+        if (s_swap_ms < kSwapOutMs) {
+            const int32_t t = static_cast<int32_t>((s_swap_ms * 1024u) / kSwapOutMs);
+            lv_obj_set_style_transform_scale(s_portrait, 256 - (106 * t) / 1024, LV_PART_MAIN);
+            lv_obj_set_style_image_opa(s_portrait, static_cast<lv_opa_t>(255 - (200 * t) / 1024),
+                                       LV_PART_MAIN);
+            set_card_offset(static_cast<lv_coord_t>((-s_swap_dir * 24 * t) / 1024),
+                            static_cast<lv_opa_t>(255 - (255 * t) / 1024));
+        } else {
+            if (!s_swapped) {
+                s_swapped = true;
+                refresh();
+            }
+            const uint32_t in = s_swap_ms - kSwapOutMs;
+            const int32_t t = (in >= kSwapInMs) ? 1024 : static_cast<int32_t>((in * 1024u) / kSwapInMs);
+            const int32_t e = fx_ease_back(t);
+            lv_obj_set_style_transform_scale(s_portrait, 150 + (106 * e) / 1024, LV_PART_MAIN);
+            lv_obj_set_style_image_opa(s_portrait, static_cast<lv_opa_t>(55 + (200 * (t > 1024 ? 1024 : t)) / 1024),
+                                       LV_PART_MAIN);
+            set_card_offset(static_cast<lv_coord_t>((s_swap_dir * 24 * (1024 - fx_ease_out(t))) / 1024),
+                            static_cast<lv_opa_t>((255 * t) / 1024));
+            if (t >= 1024) {
+                s_swap_dir = 0;
+                lv_obj_set_style_transform_scale(s_portrait, 256, LV_PART_MAIN);
+                lv_obj_set_style_image_opa(s_portrait, LV_OPA_COVER, LV_PART_MAIN);
+                set_card_offset(0, LV_OPA_COVER);
+                s_halo_ms = 0;   // greet the new companion with a pulse
+            }
+        }
+    }
+
+    // --- portrait bob (whole pixels only, so idle frames stay cheap) -------
+    const int32_t bob = (3 * fx_sin(static_cast<int32_t>((s_clock_ms % 2200u) * 1024u / 2200u))) / 1024;
+    if (bob != s_bob_px) {
+        s_bob_px = bob;
+        lv_obj_set_style_translate_y(s_portrait, bob, LV_PART_MAIN);
+    }
+
+    // --- halo pulse every 2.4 s --------------------------------------------
+    s_halo_ms += dt_ms;
+    if (s_halo_ms >= 2400u) s_halo_ms = 0;
+    if (s_halo_ms < 900u) {
+        const int32_t t = static_cast<int32_t>((s_halo_ms * 1024u) / 900u);
+        const lv_coord_t r = static_cast<lv_coord_t>(57 + (20 * fx_ease_out(t)) / 1024);
+        lv_obj_set_size(s_halo, r * 2, r * 2);
+        lv_obj_set_pos(s_halo, kMedalCx - r, kMedalCy - r);
+        lv_obj_set_style_border_opa(s_halo, static_cast<lv_opa_t>((170 * (1024 - t)) / 1024),
+                                    LV_PART_MAIN);
+    } else if (lv_obj_get_style_border_opa(s_halo, LV_PART_MAIN) != LV_OPA_TRANSP) {
+        lv_obj_set_style_border_opa(s_halo, LV_OPA_TRANSP, LV_PART_MAIN);
+    }
+
+    // --- twinkling points of light -----------------------------------------
+    for (int i = 0; i < kTwinkles; ++i) {
+        const uint32_t period = 1700u + static_cast<uint32_t>(i) * 230u;
+        const int32_t w = fx_sin(static_cast<int32_t>(((s_clock_ms + i * 397u) % period) * 1024u / period));
+        const lv_opa_t opa = static_cast<lv_opa_t>((w > 0 ? 60 + (192 * w) / 1024 : 60) & 0xF0);
+        if (lv_obj_get_style_bg_opa(s_twinkles[i], LV_PART_MAIN) != opa) {
+            lv_obj_set_style_bg_opa(s_twinkles[i], opa, LV_PART_MAIN);
+        }
+    }
 }
 
 bool title_key(Key key, uint32_t param) {

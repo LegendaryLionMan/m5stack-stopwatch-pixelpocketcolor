@@ -76,6 +76,27 @@ struct ScreenApi {
     bool (*key)(Key key, uint32_t param);
 };
 
+/// Stage effects triggered by game events and by other screens.
+enum class StageFx : uint8_t {
+    Hatch,
+    LevelUp,
+    Happy,
+    Hug,
+    Feed,
+    Clean,
+    Heal,
+};
+
+/// Play a stage effect now (the stage must be the visible screen).
+void stage_fx(StageFx fx);
+
+/// Queue a stage effect for the next time the stage is shown (e.g. the pet
+/// chomps the food that was picked in the Feed menu).
+void stage_queue_fx(StageFx fx);
+
+/// Mini-game hit feedback (a catch / strike, or a bomb / miss).
+void minigame_fx(bool good);
+
 const ScreenApi & title_api(void);
 const ScreenApi & stage_api(void);
 const ScreenApi & menus_api(void);

@@ -21,7 +21,11 @@ static const lv_image_dsc_t * const kIconTable[] = {
     &ui_icon_egg,         &ui_icon_trophy,     &ui_icon_gear,        &ui_icon_chart,
     &ui_icon_energy,      &ui_icon_bag,        &ui_icon_hat,         &ui_icon_star,
     &ui_icon_arrow_left,  &ui_icon_arrow_right, &ui_icon_back,       &ui_icon_count,
+    &ui_icon_berry,
 };
+
+static_assert(sizeof(kIconTable) / sizeof(kIconTable[0]) == static_cast<size_t>(Icon::Num),
+              "kIconTable must list every Icon");
 
 const lv_image_dsc_t * icon(Icon id) {
     const uint8_t index = static_cast<uint8_t>(id);
