@@ -1,7 +1,7 @@
 """Local project status, verification, and template generation."""
 
 import argparse
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from functools import partial
 import gzip
 import html
@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -85,18 +86,23 @@ class QuickReference(HTMLParser):
                 self.references.append((tag, attributes[attribute]))
 
 
-def check_owner_card(root):
+def check_owner_card(root, quick_ref="quick-reference.html"):
+    card_path = Path(root) / quick_ref
     card = QuickReference()
-    card.feed((root / "quick-reference.html").read_text(encoding="utf-8"))
+    card.feed(card_path.read_text(encoding="utf-8"))
     if not {"controls", "usb"}.issubset(card.sections):
         raise ValueError("The owner card needs controls and USB diagnostics sections.")
     for tag, reference in card.references:
         link = urlsplit(reference)
+        if link.scheme == "data":
+            continue
         if link.scheme or link.netloc:
             if tag != "a":
                 raise ValueError(f"The owner card needs a local asset for offline use: {reference}")
-        elif link.path and not (root / unquote(link.path)).is_file():
-            raise ValueError(f"Broken owner card reference: {reference}")
+        elif link.path:
+            rel = unquote(link.path)
+            if not (card_path.parent / rel).is_file() and not (Path(root) / rel).is_file():
+                raise ValueError(f"Broken owner card reference: {reference}")
 
 
 def read_status(root):
@@ -154,21 +160,23 @@ def check_skills_parity(root):
             f"Skill directory mismatch between .agents/skills ({agent_skills}) and .github/skills ({github_skills})."
         )
     for skill in agent_skills:
-        agent_skill = agents_dir / skill / "SKILL.md"
-        github_skill = github_dir / skill / "SKILL.md"
-        if not agent_skill.is_file() or not github_skill.is_file():
+        agent_dir = agents_dir / skill
+        github_dir_skill = github_dir / skill
+        if not (agent_dir / "SKILL.md").is_file() or not (github_dir_skill / "SKILL.md").is_file():
             raise ValueError(f"Missing SKILL.md for skill '{skill}'.")
-        if agent_skill.read_bytes() != github_skill.read_bytes():
-            raise ValueError(f"Skill drift detected between .agents/skills and .github/skills for '{skill}'.")
+        agent_files = sorted(p.relative_to(agent_dir).as_posix() for p in agent_dir.rglob("*") if p.is_file())
+        github_files = sorted(p.relative_to(github_dir_skill).as_posix() for p in github_dir_skill.rglob("*") if p.is_file())
+        if agent_files != github_files:
+            raise ValueError(
+                f"Skill file mismatch between .agents/skills/{skill} ({agent_files}) and .github/skills/{skill} ({github_files})."
+            )
+        for rel in agent_files:
+            if (agent_dir / rel).read_bytes() != (github_dir_skill / rel).read_bytes():
+                raise ValueError(f"Skill drift detected between .agents/skills and .github/skills for '{skill}/{rel}'.")
 
 
-# --- Derived-project extension (PixelPocket Color) ---------------------------
-# A project adopted into the boilerplate keeps its own firmware instead of the
-# template's timer/module sources.  Such a project lists its verification
-# commands in project-status.json ("verification"), and the template-only
-# firmware and companion-test files are not required.  Template checkouts and
-# projects created with `init`/`new` (no "verification" list) are unaffected.
 TEMPLATE_ONLY_PREFIXES = (f"{FIRMWARE}/", "03. Testing/companion/")
+TEMPLATE_ONLY_FILES = {"04. Documentation/PROJECTS.md", ".github/workflows/release.yml"}
 
 
 def uses_project_verification(state):
@@ -183,9 +191,13 @@ def project_checks(state):
         if not isinstance(entry, dict) or entry.get("scope") not in ("host", "build"):
             raise ValueError("Each verification entry needs a host or build scope.")
         command = entry.get("command")
-        if (not isinstance(entry.get("name"), str) or not entry["name"].strip()
-                or not isinstance(command, list) or not command
-                or not all(isinstance(part, str) and part for part in command)):
+        if (
+            not isinstance(entry.get("name"), str)
+            or not entry["name"].strip()
+            or not isinstance(command, list)
+            or not command
+            or not all(isinstance(part, str) and part for part in command)
+        ):
             raise ValueError("Each verification entry needs a name and command.")
     return checks
 
@@ -194,9 +206,12 @@ def _resolve_executable(name):
     found = shutil.which(name)
     if found:
         return found
-    # Windows PowerShell is "powershell"; PowerShell 7 (Linux CI) is "pwsh".
-    for alternative in {"powershell": ("pwsh",), "pwsh": ("powershell",),
-                        "python": ("python3",), "python3": ("python",)}.get(name, ()):
+    for alternative in {
+        "powershell": ("pwsh",),
+        "pwsh": ("powershell",),
+        "python": ("python3",),
+        "python3": ("python",),
+    }.get(name, ()):
         found = shutil.which(alternative)
         if found:
             return found
@@ -205,8 +220,8 @@ def _resolve_executable(name):
     raise ValueError(f"Install {name} and put it on PATH.")
 
 
-def verify_project(state, native_only):
-    check(ROOT)
+def verify_project(state, native_only, root=ROOT):
+    check(root)
     checks = [
         ("security audit", [sys.executable, "tools/security_audit.py"]),
         ("host tests", [sys.executable, "-B", "-m", "unittest", "discover", "-s", HOST_TESTS]),
@@ -218,17 +233,26 @@ def verify_project(state, native_only):
     failures = []
     for name, command in checks:
         try:
-            run([_resolve_executable(command[0]), *command[1:]])
+            resolved = [_resolve_executable(command[0]), *command[1:]]
+            print("Running " + subprocess.list2cmdline([str(part) for part in resolved]), flush=True)
+            subprocess.run(resolved, cwd=root, check=True)
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             failures.append(name)
             print(f"Failed {name}: {error}", file=sys.stderr, flush=True)
     if failures:
         raise ValueError("Failed verification checks: " + ", ".join(failures))
-# --- end of derived-project extension -----------------------------------------
 
 
 def check(root):
+    root = Path(root)
     state = read_status(root)
+    quick_ref = str(state.get("quick_reference") or "quick-reference.html").strip()
+    header_banner = str(state.get("header_banner") or "04. Documentation/header-banner.png").strip()
+    if "companion_index" in state:
+        comp_val = state["companion_index"]
+        companion_req = (str(comp_val).strip(),) if isinstance(comp_val, str) and comp_val.strip() else ()
+    else:
+        companion_req = ("companion/index.html",)
     required = (
         "README.md",
         "AGENTS.md",
@@ -238,12 +262,12 @@ def check(root):
         "LICENSE",
         "SECURITY.md",
         ".editorconfig",
-        "quick-reference.html",
+        quick_ref,
         BUG_REPORT,
         "platformio.ini",
         "02. Implementation/MODULES.md",
         "04. Documentation/STRUCTURE-POLICY.md",
-        "companion/index.html",
+        *companion_req,
         "tools/embed_companion.py",
         "tools/check_owner_card.py",
         "tools/lvgl_sdl_flags.py",
@@ -256,7 +280,7 @@ def check(root):
         "tools/boilerplate-manifest.json",
         "tools/bench_hw.py",
         "tools/release_package.py",
-        "04. Documentation/header-banner.png",
+        header_banner,
         "04. Documentation/USER_MANUAL.md",
         "04. Documentation/PROJECTS.md",
         "04. Documentation/BOILERPLATE-UPGRADES.md",
@@ -280,6 +304,7 @@ def check(root):
                 "stopwatch-project",
                 "maintain-project-docs",
                 "boilerplate-upgrade",
+                "boilerplate-contribute",
                 "stopwatch-quick-reference",
                 "stopwatch-device-bringup",
                 "stopwatch-power-telemetry",
@@ -295,6 +320,7 @@ def check(root):
         ".github/dependabot.yml",
         ".github/ISSUE_TEMPLATE/bug_report.md",
         ".github/ISSUE_TEMPLATE/feature_request.md",
+        ".github/ISSUE_TEMPLATE/boilerplate_learning.md",
         ".github/ISSUE_TEMPLATE/config.yml",
         ".github/workflows/verify.yml",
         ".github/workflows/release.yml",
@@ -305,11 +331,14 @@ def check(root):
     )
     if uses_project_verification(state):
         project_checks(state)
-        required = tuple(item for item in required if not item.startswith(TEMPLATE_ONLY_PREFIXES))
+        required = tuple(
+            item for item in required
+            if not item.startswith(TEMPLATE_ONLY_PREFIXES) and item not in TEMPLATE_ONLY_FILES
+        )
     missing = [item for item in required if not (root / item).is_file()]
     if missing:
         raise ValueError("Missing project files: " + ", ".join(missing))
-    check_owner_card(root)
+    check_owner_card(root, quick_ref=quick_ref)
     check_skills_parity(root)
     return state
 
@@ -330,7 +359,7 @@ def reset_testing_log(checkout):
     testing.write_text(guidance + marker + EMPTY_EVIDENCE_LOG, encoding="utf-8", newline="\n")
 
 
-def reset_changelog(checkout, name, revision, boilerplate_version="1.1.0"):
+def reset_changelog(checkout, name, revision, boilerplate_version="1.2.0"):
     today = date.today().isoformat()
     contents = "\n".join([
         "# Changelog",
@@ -382,6 +411,42 @@ def validate_github_topics(topics):
     return cleaned
 
 
+def build_branch_protection_payload(required_check: str = "merge-ready") -> dict:
+    """Return solo-owner safe main branch protection payload requiring CI status check."""
+    return {
+        "required_status_checks": {
+            "strict": True,
+            "contexts": [required_check],
+        },
+        "enforce_admins": True,
+        "required_pull_request_reviews": {
+            "dismiss_stale_reviews": False,
+            "require_code_owner_reviews": False,
+            "required_approving_review_count": 0,
+        },
+        "restrictions": None,
+        "allow_force_pushes": False,
+        "allow_deletions": False,
+        "required_conversation_resolution": False,
+    }
+
+
+def _resolve_github_slug(root: Path, repo: str | None) -> str:
+    if repo:
+        return repo
+    proc = subprocess.run(
+        ["gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    slug = proc.stdout.strip()
+    if not slug:
+        raise ValueError("Could not resolve GitHub owner/repo; pass --repo explicitly.")
+    return slug
+
+
 def sync_github_metadata(
     root=ROOT,
     *,
@@ -389,6 +454,8 @@ def sync_github_metadata(
     dry_run=False,
     enable_delete_branch=True,
     enable_discussions=False,
+    protect_main=False,
+    required_check="merge-ready",
 ):
     branding = render_branding.load_branding_config(Path(root) / "tools" / "branding.json")
     gh_cfg = branding.get("github") or {}
@@ -411,6 +478,8 @@ def sync_github_metadata(
     for topic in topics:
         cmd.extend(["--add-topic", topic])
 
+    protection_payload = build_branch_protection_payload(required_check) if protect_main else None
+
     plan = {
         "repo": repo or "<current>",
         "description": description,
@@ -418,11 +487,70 @@ def sync_github_metadata(
         "topics": topics,
         "delete_branch_on_merge": enable_delete_branch,
         "enable_discussions": enable_discussions,
+        "protect_main": protect_main,
+        "branch_protection": protection_payload,
         "command": cmd,
     }
     if not dry_run:
         subprocess.run(cmd, cwd=root, check=True)
+        if protect_main and protection_payload is not None:
+            slug = _resolve_github_slug(Path(root), repo)
+            subprocess.run(
+                ["gh", "api", "-X", "PUT", f"repos/{slug}/branches/main/protection", "--input", "-"],
+                cwd=root,
+                input=json.dumps(protection_payload),
+                text=True,
+                check=True,
+            )
     return plan
+
+
+def bump_version(root: Path, version: str, *, skip_banner: bool = False) -> dict:
+    """Atomically sync version in tools/branding.json, README.md, and header-banner.png."""
+    root = Path(root).resolve()
+    norm = boilerplate_upgrade.normalize_version(version)
+    branding_path = root / "tools" / "branding.json"
+    cfg = render_branding.load_branding_config(branding_path)
+    cfg["version"] = norm
+    pills = list(cfg.get("pills") or [])
+    updated_pills = []
+    matched_pill = False
+    for pill in pills:
+        item = dict(pill)
+        label = str(item.get("label", ""))
+        new_label = re.sub(r"\bv\d+\.\d+\.\d+\b", f"v{norm}", label)
+        if new_label != label:
+            matched_pill = True
+        item["label"] = new_label
+        updated_pills.append(item)
+    if not matched_pill and updated_pills:
+        updated_pills[-1] = {"label": f"v{norm} · MIT", "tone": updated_pills[-1].get("tone", "gold")}
+    cfg["pills"] = updated_pills
+    branding_path.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+
+    readme_path = root / "README.md"
+    if readme_path.is_file():
+        readme = readme_path.read_text(encoding="utf-8")
+        readme = re.sub(r"release-v\d+\.\d+\.\d+-", f"release-v{norm}-", readme)
+        readme = re.sub(r"Release v\d+\.\d+\.\d+", f"Release v{norm}", readme)
+        readme = re.sub(r"/releases/tag/v\d+\.\d+\.\d+", f"/releases/tag/v{norm}", readme)
+        readme = re.sub(r"\[`v\d+\.\d+\.\d+`\]", f"[`v{norm}`]", readme)
+        readme_path.write_text(readme, encoding="utf-8", newline="\n")
+
+    banner_rendered = False
+    if not skip_banner:
+        render_branding.render_banner(
+            config_path=branding_path,
+            out_path=root / "04. Documentation" / "header-banner.png",
+        )
+        banner_rendered = True
+
+    return {
+        "version": norm,
+        "branding_updated": True,
+        "readme_updated": readme_path.is_file(),
+        "banner_rendered": banner_rendered,
+    }
 
 
 def _reset_branding_and_readme(checkout: Path, name: str, *, skip_banner: bool = False) -> None:
@@ -483,7 +611,7 @@ def _reset_branding_and_readme(checkout: Path, name: str, *, skip_banner: bool =
             )
 
 
-def show_status(state):
+def show_status(state, root=ROOT):
     document = STAGES[state["stage"]]
     print(state["name"])
     print(f"Stage: {document.split('/')[0]}")
@@ -495,6 +623,158 @@ def show_status(state):
         print(f"Boilerplate: {bp.get('repo')} v{bp.get('version')} ({short_rev}, synced {bp.get('synced_at')})")
     elif "template_revision" in state:
         print(f"Template revision: {state['template_revision']}")
+    for label, info in lock_status_summary(Path(root)).items():
+        if info and not info.get("expired"):
+            print(f"IN WORK ({label}): locked by {info.get('owner')} until {info.get('expires_at')} — {info.get('note')}")
+
+
+def lock_file_path(root: Path, *, hardware: bool = False, hw_lock_path: Path | None = None) -> Path:
+    if hardware:
+        return hw_lock_path or (Path.home() / ".stopwatch-hw.lock.json")
+    return Path(root).resolve() / ".tmp" / "llm.lock.json"
+
+
+def _parse_utc(ts: str) -> datetime | None:
+    try:
+        dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def read_lock(path: Path) -> dict | None:
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    exp = _parse_utc(str(data.get("expires_at") or ""))
+    expired = bool(exp and datetime.now(timezone.utc) > exp)
+    out = dict(data)
+    out["expired"] = expired
+    out["path"] = str(path)
+    return out
+
+
+def lock_status_summary(root: Path, *, hw_lock_path: Path | None = None) -> dict[str, dict | None]:
+    return {
+        "repo": read_lock(lock_file_path(root, hardware=False)),
+        "hardware": read_lock(lock_file_path(root, hardware=True, hw_lock_path=hw_lock_path)),
+    }
+
+
+def acquire_lock(
+    root: Path,
+    *,
+    owner: str,
+    note: str = "",
+    ttl_minutes: int = 120,
+    hardware: bool = False,
+    force: bool = False,
+    github: bool = False,
+    repo: str | None = None,
+    hw_lock_path: Path | None = None,
+) -> dict:
+    owner_clean = owner.strip()
+    if not owner_clean:
+        raise ValueError("Pass --owner <agent-or-name> to acquire an In-Work lock.")
+    if ttl_minutes <= 0:
+        raise ValueError("--ttl must be positive minutes.")
+    path = lock_file_path(root, hardware=hardware, hw_lock_path=hw_lock_path)
+    existing = read_lock(path)
+    if existing and not existing.get("expired") and not force:
+        if existing.get("owner") != owner_clean:
+            raise ValueError(
+                f"Blocked: {'C152 hardware' if hardware else 'repository'} is IN WORK by "
+                f"{existing.get('owner')} on {existing.get('host')} until {existing.get('expires_at')} "
+                f"({existing.get('note') or 'no note'}). Wait or pass --force."
+            )
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    expires = now + timedelta(minutes=ttl_minutes)
+    payload = {
+        "scope": "hardware" if hardware else "repo",
+        "owner": owner_clean,
+        "host": socket.gethostname(),
+        "note": note.strip() or ("Active physical watch session" if hardware else "Active LLM session"),
+        "created_at": now.isoformat().replace("+00:00", "Z"),
+        "expires_at": expires.isoformat().replace("+00:00", "Z"),
+    }
+    if github:
+        slug = _resolve_github_slug(Path(root), repo)
+        subprocess.run(
+            [
+                "gh", "label", "create", "in-work", "--repo", slug,
+                "--color", "d93f0b",
+                "--description", "Actively locked by an AI agent or developer session",
+                "--force",
+            ],
+            cwd=root,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        issue_url = subprocess.check_output(
+            [
+                "gh", "issue", "create", "--repo", slug,
+                "--label", "in-work",
+                "--title", f"[IN WORK] {payload['note']} ({owner_clean})",
+                "--body", (
+                    f"Locked by `{owner_clean}` on `{payload['host']}` until `{payload['expires_at']}`.\n\n"
+                    "Another agent or contributor should coordinate before editing or flashing."
+                ),
+            ],
+            cwd=root,
+            text=True,
+        ).strip()
+        payload["github_issue"] = issue_url
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    payload["path"] = str(path)
+    return payload
+
+
+def release_lock(
+    root: Path,
+    *,
+    hardware: bool = False,
+    github: bool = False,
+    repo: str | None = None,
+    force: bool = False,
+    hw_lock_path: Path | None = None,
+) -> dict:
+    path = lock_file_path(root, hardware=hardware, hw_lock_path=hw_lock_path)
+    existing = read_lock(path)
+    removed = False
+    if path.is_file():
+        path.unlink()
+        removed = True
+    closed_issues = []
+    if github:
+        slug = _resolve_github_slug(Path(root), repo)
+        proc = subprocess.run(
+            ["gh", "issue", "list", "--repo", slug, "--label", "in-work", "--state", "open", "--json", "number"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        for item in json.loads(proc.stdout or "[]"):
+            num = str(item["number"])
+            subprocess.run(
+                ["gh", "issue", "close", num, "--repo", slug, "--comment", "Session finished; In-Work lock released."],
+                cwd=root,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            closed_issues.append(int(num))
+    elif not removed and not force and existing is None:
+        return {"released": False, "path": str(path), "closed_issues": closed_issues}
+    return {"released": removed, "path": str(path), "closed_issues": closed_issues}
 
 
 def run(command):
@@ -621,6 +901,12 @@ def doctor_report(root=ROOT):
     sdl2_version = _probe_command([pkg_config, "--modversion", "sdl2"]) if pkg_config else None
     node = shutil.which("node")
 
+    stale_boilerplate_repo = None
+    if isinstance(state, dict) and isinstance(state.get("boilerplate"), dict):
+        recorded_repo = str(state["boilerplate"].get("repo") or "").strip()
+        if recorded_repo and boilerplate_upgrade.canonical_repo(recorded_repo) != recorded_repo:
+            stale_boilerplate_repo = recorded_repo
+
     return {
         "root": str(root),
         "python": sys.version.split()[0],
@@ -628,6 +914,8 @@ def doctor_report(root=ROOT):
         "hooks_path": hooks_path,
         "push_guard_active": hooks_path == ".githooks",
         "project_status": state,
+        "stale_boilerplate_repo": stale_boilerplate_repo,
+        "active_locks": {k: v for k, v in lock_status_summary(root).items() if v and not v.get("expired")},
         "layout_ok": layout_ok,
         "layout_error": layout_error,
         "security_audit_findings": len(findings),
@@ -652,6 +940,16 @@ def print_doctor(report):
     if report["project_status"]:
         st = report["project_status"]
         print(f"Stage: {st['stage']} ({st['kind']}) — {st['focus']}")
+    if report.get("stale_boilerplate_repo"):
+        print(
+            f"Warning: stale boilerplate.repo `{report['stale_boilerplate_repo']}` in {STATUS_FILE}; "
+            f"update to `{boilerplate_upgrade.DEFAULT_REPO}`."
+        )
+    for label, info in (report.get("active_locks") or {}).items():
+        print(
+            f"IN WORK ({label}): locked by {info.get('owner')} until {info.get('expires_at')} "
+            f"({info.get('note') or 'no note'})"
+        )
     print(f"Layout & skill parity: {'OK' if report['layout_ok'] else 'FAILED: ' + str(report['layout_error'])}")
     print(f"Security audit: {report['security_audit_findings']} finding(s)")
     tools_info = report["toolchains"]
@@ -671,7 +969,7 @@ def _boilerplate_version_for(root: Path) -> str:
         ver = data.get("version")
         if isinstance(ver, str) and ver.strip():
             return boilerplate_upgrade.normalize_version(ver)
-    return "1.1.0"
+    return "1.2.0"
 
 
 def _initialize_project_tree(
@@ -683,7 +981,7 @@ def _initialize_project_tree(
     skip_banner: bool = False,
     init_git: bool = False,
 ) -> None:
-    new_status = {
+    write_status(checkout, {
         "name": name,
         "kind": "project",
         "stage": "00",
@@ -695,15 +993,7 @@ def _initialize_project_tree(
             "revision": revision,
             "synced_at": date.today().isoformat(),
         },
-    }
-    # Derived-project extension: re-initializing keeps the project's own checks.
-    try:
-        previous = read_status(checkout)
-    except (OSError, ValueError):
-        previous = {}
-    if uses_project_verification(previous):
-        new_status["verification"] = previous["verification"]
-    write_status(checkout, new_status)
+    })
     reset_bug_log(checkout)
     reset_testing_log(checkout)
     reset_changelog(checkout, name, revision, boilerplate_version)
@@ -880,12 +1170,49 @@ def main():
     sync_gh.add_argument("--dry-run", action="store_true", help="Print the validated GitHub metadata plan without editing.")
     sync_gh.add_argument("--no-delete-branch", action="store_true", help="Do not pass --delete-branch-on-merge.")
     sync_gh.add_argument("--enable-discussions", action="store_true", help="Enable GitHub Discussions on the repository.")
+    sync_gh.add_argument(
+        "--protect-main",
+        action="store_true",
+        help="Apply solo-owner branch protection on main requiring the status check below.",
+    )
+    sync_gh.add_argument(
+        "--required-check",
+        default="merge-ready",
+        help="Required CI status check context when --protect-main is used (default: merge-ready).",
+    )
+
+    fleet_cmd = commands.add_parser("fleet", help="Inspect boilerplate lineage across public sibling repositories.")
+    fleet_cmd.add_argument("--owner", default="LegendaryLionMan", help="GitHub owner/org to query.")
+    fleet_cmd.add_argument("--prefix", default="m5stack-stopwatch-", help="Repository name prefix filter.")
+    fleet_cmd.add_argument("--no-boilerplate", action="store_true", help="Exclude the source boilerplate repo.")
+    fleet_cmd.add_argument("--json", action="store_true", help="Output JSON instead of a Markdown table.")
+    fleet_cmd.add_argument("--markdown", action="store_true", help="Output a Markdown table (default).")
+
+    bump_cmd = commands.add_parser("bump", help="Sync a new SemVer version across branding.json, README.md, and banner.")
+    bump_cmd.add_argument("version", help="Semantic version (e.g. 1.4.0 or v1.4.0).")
+    bump_cmd.add_argument("--skip-banner", action="store_true", help="Skip re-rendering header-banner.png.")
+
+    lock_cmd = commands.add_parser("lock", help="Mark this repo or C152 USB hardware as IN WORK for other agents.")
+    lock_cmd.add_argument("--status", action="store_true", help="Show active local repo and hardware locks.")
+    lock_cmd.add_argument("--owner", default="", help="Agent or owner holding the lock (e.g. codex, claude, lion).")
+    lock_cmd.add_argument("--note", default="", help="Short description of the active task.")
+    lock_cmd.add_argument("--ttl", type=int, default=120, help="Lock expiration in minutes (default: 120).")
+    lock_cmd.add_argument("--hardware", action="store_true", help="Lock shared physical C152 USB watch access (~/.stopwatch-hw.lock.json).")
+    lock_cmd.add_argument("--github", action="store_true", help="Also open an [IN WORK] GitHub issue with label 'in-work'.")
+    lock_cmd.add_argument("--repo", default=None, help="Optional owner/repo target when --github is set.")
+    lock_cmd.add_argument("--force", action="store_true", help="Override an existing active lock.")
+
+    unlock_cmd = commands.add_parser("unlock", help="Release the IN WORK lock on this repo or C152 USB hardware.")
+    unlock_cmd.add_argument("--hardware", action="store_true", help="Release the shared C152 USB hardware lock.")
+    unlock_cmd.add_argument("--github", action="store_true", help="Close open 'in-work' GitHub issues.")
+    unlock_cmd.add_argument("--repo", default=None, help="Optional owner/repo target when --github is set.")
+    unlock_cmd.add_argument("--force", action="store_true", help="Succeed cleanly even if no local lock exists.")
 
     args = parser.parse_args()
 
     try:
         if args.command == "status":
-            show_status(read_status(ROOT))
+            show_status(read_status(ROOT), root=ROOT)
         elif args.command == "check":
             check(ROOT)
             print("Project files and status are valid.")
@@ -912,7 +1239,7 @@ def main():
         elif args.command == "verify":
             state = read_status(ROOT)
             if uses_project_verification(state):
-                verify_project(state, args.native_only)
+                verify_project(state, args.native_only, root=ROOT)
             else:
                 verify(args.native_only, set(args.module), args.capture_dir)
         elif args.command == "new":
@@ -965,8 +1292,47 @@ def main():
                 dry_run=args.dry_run,
                 enable_delete_branch=not args.no_delete_branch,
                 enable_discussions=args.enable_discussions,
+                protect_main=args.protect_main,
+                required_check=args.required_check,
             )
             print(json.dumps(plan, indent=2, ensure_ascii=False))
+        elif args.command == "fleet":
+            report = boilerplate_upgrade.collect_fleet_status(
+                owner=args.owner,
+                prefix=args.prefix,
+                include_boilerplate=not args.no_boilerplate,
+            )
+            if args.json:
+                print(json.dumps(report, indent=2, ensure_ascii=False))
+            else:
+                print(boilerplate_upgrade.format_fleet_markdown(report))
+        elif args.command == "bump":
+            res = bump_version(ROOT, args.version, skip_banner=args.skip_banner)
+            print(json.dumps(res, indent=2, ensure_ascii=False))
+        elif args.command == "lock":
+            if args.status:
+                print(json.dumps(lock_status_summary(ROOT), indent=2, ensure_ascii=False))
+            else:
+                res = acquire_lock(
+                    ROOT,
+                    owner=args.owner,
+                    note=args.note,
+                    ttl_minutes=args.ttl,
+                    hardware=args.hardware,
+                    force=args.force,
+                    github=args.github,
+                    repo=args.repo,
+                )
+                print(json.dumps(res, indent=2, ensure_ascii=False))
+        elif args.command == "unlock":
+            res = release_lock(
+                ROOT,
+                hardware=args.hardware,
+                github=args.github,
+                repo=args.repo,
+                force=args.force,
+            )
+            print(json.dumps(res, indent=2, ensure_ascii=False))
     except (OSError, ValueError, subprocess.CalledProcessError, zipfile.BadZipFile) as error:
         parser.exit(1, f"Project command failed: {error}\n")
 

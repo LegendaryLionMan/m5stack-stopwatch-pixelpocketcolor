@@ -9,7 +9,18 @@ import shutil
 import subprocess
 import tempfile
 
-from project import ROOT, check_owner_card
+from project import ROOT, check_owner_card, read_status
+
+
+def _owner_card_rel_path():
+    try:
+        state = read_status(ROOT)
+        rel = str(state.get("quick_reference") or "").strip()
+        if rel:
+            return rel
+    except (OSError, ValueError):
+        pass
+    return "quick-reference.html"
 
 
 def browser_path():
@@ -36,14 +47,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.parse_args()
     try:
-        check_owner_card(ROOT)
-        check_browser()
+        quick_ref = _owner_card_rel_path()
+        check_owner_card(ROOT, quick_ref=quick_ref)
+        check_browser(quick_ref=quick_ref)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         parser.exit(1, f"Owner card check failed: {error}\n")
 
 
-def check_browser():
-    card = ROOT / "quick-reference.html"
+def check_browser(quick_ref=None):
+    card = ROOT / (quick_ref or _owner_card_rel_path())
     chrome = browser_path()
     with tempfile.TemporaryDirectory(prefix="stopwatch-card-") as temp:
         directory = Path(temp)

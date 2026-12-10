@@ -136,7 +136,8 @@ Practical templates for BLE HID keyboards/mice, OBD-II CAN/BLE telemetry, timers
 | :--- | :--- |
 | [LegendaryLionMan/m5stack-stopwatch-casio](https://github.com/LegendaryLionMan/m5stack-stopwatch-casio) | `~49 FPS` partial-invalidation LVGL 9.6 dial, Open-Meteo weather, DST alarm, NVS safe mode, and Web Serial + SoftAP Setup Hub. |
 | [LegendaryLionMan/m5stack-stopwatch-bearwatch](https://github.com/LegendaryLionMan/m5stack-stopwatch-bearwatch) | Financial line/candlestick charts, price alerts, golden PNG regression suite, and Web Setup Hub. |
-| [LegendaryLionMan/m5stack-stopwatch-radiowatch](https://github.com/LegendaryLionMan/m5stack-stopwatch-radiowatch) | Streaming MP3/AAC Web Radio via `ES8311` + `AW8737A`, 46-brick bezel spectrum visualizers, DSP EQ, and curved playlist UI. |
+| [LegendaryLionMan/m5stack-stopwatch-ampwatch](https://github.com/LegendaryLionMan/m5stack-stopwatch-ampwatch) | Streaming MP3/AAC Web Radio via `ES8311` + `AW8737A`, 46-brick bezel spectrum visualizers, DSP EQ, and curved playlist UI. |
+| [LegendaryLionMan/m5stack-stopwatch-pixelpocketcolor](https://github.com/LegendaryLionMan/m5stack-stopwatch-pixelpocketcolor) | Retro 8-bit virtual pet (`10` species, `3` round mini-games, `BMI270` step care, burn-in-safe `#000000` AOD, dual-slot CRC NVS saves, and `24`-entry `LogRing` USB diagnostics). |
 
 ---
 

@@ -43,8 +43,8 @@ Each boilerplate ships a `tools/boilerplate-manifest.json` classifying repositor
 {
   "schema_version": 1,
   "boilerplate_repo": "LegendaryLionMan/<boilerplate-name>",
-  "managed": ["tools/project.py", "03. Testing/host/**", ".github/workflows/**"],
-  "merge": ["README.md", "AGENTS.md", "platformio.ini"],
+  "managed": ["tools/project.py", "03. Testing/host/**", ".github/workflows/release.yml", ".github/workflows/pages.yml"],
+  "merge": ["README.md", "AGENTS.md", ".github/workflows/verify.yml", "platformio.ini"],
   "project_owned": ["project-status.json", "CHANGELOG.md", "00. Requirements/**", "02. Implementation/firmware/**"]
 }
 ```
@@ -83,7 +83,10 @@ Every compliant boilerplate exposes these commands (here via `python tools/proje
 | `init <name> [--skip-banner] [--force]` | Initialize an in-place checkout created via GitHub **"Use this template"**; writes `boilerplate` lineage, resets logs/changelog/branding, renders `header-banner.png`, activates `.githooks`. |
 | `new <name> <dest> [--skip-banner]` | Create a new standalone checkout from committed `HEAD` with the same initialization. |
 | `version [--offline] [--json]` | Compare `boilerplate.version` in `project-status.json` against the latest upstream GitHub release (`gh release view` with `git ls-remote --tags` fallback; `--offline` skips network queries). |
-| `adopt --version <X.Y.Z> [--revision <sha>] [--repo <owner/repo>]` | Record starting `boilerplate` lineage in an existing repository that predates the boilerplate or `init`/`new`. |
+| `adopt --version <X.Y.Z> [--revision <sha>] [--repo <owner/repo>]` | Record starting `boilerplate` lineage in an existing repository that predates the boilerplate or `init`/`new`. Deprecated `m5stack-stopwatch-template` slugs are normalized automatically. |
+| `fleet [--owner <owner>] [--prefix <prefix>] [--json]` | Query all public sibling repos on GitHub and report app release, boilerplate version vs latest, `main` protection, Discussions, Pages, and open `in-work` blockers. |
+| `bump <X.Y.Z> [--skip-banner]` | Sync a SemVer version atomically across `tools/branding.json`, `README.md`, and `04. Documentation/header-banner.png`. |
+| `lock [--status \| --owner <name>] [--note <text>] [--ttl 120] [--hardware] [--github]` | Acquire or inspect an active "In Work" blocker for the local repo (`.tmp/llm.lock.json`), shared C152 hardware (`~/.stopwatch-hw.lock.json`), and optional GitHub `in-work` issue so parallel LLMs do not collide. Release with `unlock`. |
 | `upgrade --check [--to vX.Y.Z]` | Print `CHANGELOG.md` entries and `Upgrade notes for derived projects` between recorded and target versions. |
 | `upgrade --plan [--to vX.Y.Z]` | Fetch upstream tags and list diff paths grouped by `managed`, `merge`, `project_owned (skipped)`, and `unclassified (skipped)`. |
 | `upgrade --apply [--to vX.Y.Z] [--branch <name>] [--managed-only]` | Require a clean working tree, branch from current HEAD, apply a restricted binary patch (`managed` + optional `merge`) via `git apply --3way`, update `project-status.json` on clean apply, and print verification + PR steps. |
@@ -95,3 +98,10 @@ Every compliant boilerplate exposes these commands (here via `python tools/proje
 - Public boilerplates maintain a registry in `04. Documentation/PROJECTS.md` (and a showcase section in `README.md`) listing **public** repositories built with or adopted into the boilerplate.
 - **Privacy rule**: Private repositories are **never** listed unless the repository owner explicitly opts in.
 - Pre-boilerplate repositories (`kind` previously unversioned) are listed with status **`adopted`** once they adopt the contract or serve as a reference implementation.
+- Derived repositories with custom directory structures can keep managed boilerplate tools unchanged by declaring optional fields in `project-status.json`: `"verification"`, `"quick_reference"`, `"companion_index"` (`null` or custom path), `"header_banner"`, `"qa_gallery_mode"` (`"full"`, `"dials-only"`, or `"none"`), `"extra_allowed_root_dirs"`, and `"extra_allowed_root_files"`.
+
+---
+
+## 6. Upstream Learning Loop (`boilerplate-contribute`)
+
+Derived projects promote reusable C152 hardware discoveries, LVGL/M5GFX optimizations, QA improvements, and zero-fork tooling hooks back upstream to the boilerplate via the synced `boilerplate-contribute` skill (PR on `learn/<topic>` or `.github/ISSUE_TEMPLATE/boilerplate_learning.md`), keeping `.agents/skills/` and `.github/skills/` identical and stripping app-specific logic or credentials.
