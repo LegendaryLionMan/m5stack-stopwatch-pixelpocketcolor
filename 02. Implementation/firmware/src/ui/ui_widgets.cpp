@@ -331,7 +331,7 @@ void list_forget(List * list) {
         if (row == nullptr) continue;
         lv_obj_set_style_translate_x(row, 0, LV_PART_MAIN);
         lv_obj_set_style_bg_opa(row, LV_OPA_COVER, LV_PART_MAIN);
-        lv_obj_remove_flag(row, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(row, false);
     }
 }
 
@@ -434,7 +434,7 @@ void list_reveal(List * list) {
         if (list->rows[i] == nullptr) continue;
         lv_obj_set_style_translate_x(list->rows[i], kRevealOffset, LV_PART_MAIN);
         lv_obj_set_style_bg_opa(list->rows[i], LV_OPA_TRANSP, LV_PART_MAIN);
-        lv_obj_add_flag(list->rows[i], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(list->rows[i], true);
     }
 }
 
@@ -640,7 +640,7 @@ void widgets_tick(uint32_t dt_ms) {
             const int32_t local = static_cast<int32_t>(s_reveal_ms) -
                                   static_cast<int32_t>(i * kRevealStagger);
             if (local < 0) { done = false; continue; }
-            lv_obj_remove_flag(row, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(row, false);
             const int32_t t1024 = (local >= static_cast<int32_t>(kRevealRow))
                                       ? 1024 : (local * 1024) / static_cast<int32_t>(kRevealRow);
             if (t1024 < 1024) done = false;

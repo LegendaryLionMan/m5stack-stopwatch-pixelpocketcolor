@@ -2,7 +2,7 @@
   "name": "PixelPocket Color",
   "kind": "project",
   "stage": "03",
-  "focus": "2.2.0 graphics and animation pass qualified on the simulator (UX-01..15); flash the C152 to check animation frame times, then retest buttons and touch (BUG-10, NEW-05, PPC-001..005).",
+  "focus": "2.2.1 review fixes (UX-16..24) on top of the 2.2.0 graphics pass, qualified on the simulator; flash the C152 to check animation frame times, then retest buttons and touch (BUG-10, NEW-05, PPC-001..005).",
   "template_revision": "7e743ab5a1d429714ed89f503bfbb9a3d34dd313",
   "quick_reference": "quick-reference.html",
   "verification": [

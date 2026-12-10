@@ -303,6 +303,7 @@ EventQueue s_queue;
 /// The window / renderer handed over by the application.
 SDL_Window * s_window = nullptr;
 SDL_Renderer * s_renderer = nullptr;
+bool s_screenshot_blank = false;  // last save_screenshot() saw a black frame
 
 /// Set when the user closed the simulator window.
 bool s_quit_requested = false;
@@ -937,7 +938,12 @@ void set_native_window(void * window, void * renderer) {
     s_renderer = static_cast<SDL_Renderer *>(renderer);
 }
 
+bool screenshot_was_blank() {
+    return s_screenshot_blank;
+}
+
 bool save_screenshot(const char * path) {
+    s_screenshot_blank = false;
     if (path == nullptr || s_renderer == nullptr) {
         return false;
     }
@@ -975,6 +981,7 @@ bool save_screenshot(const char * path) {
         // Nothing to capture - do not write a black PNG.
         if (rgb != nullptr) {
             SDL_FreeSurface(rgb);
+            s_screenshot_blank = true;
         }
         return false;
     }

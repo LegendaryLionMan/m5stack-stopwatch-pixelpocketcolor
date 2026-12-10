@@ -114,6 +114,11 @@ bool poll_input(InputEvent * out);
 /// PC simulator only; on the device it returns false.
 bool save_screenshot(const char * path);
 
+/// True when the last save_screenshot() returned false only because the
+/// frame was all black (a fade), so nothing was written.  False after a
+/// success or a real failure (no renderer, file open or write error).
+bool screenshot_was_blank();
+
 /// True once the user asked the simulator window to close (PC simulator).
 /// The application polls this in its main loop and shuts down.
 bool quit_requested();

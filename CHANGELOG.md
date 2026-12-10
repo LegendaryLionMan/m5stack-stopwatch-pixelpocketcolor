@@ -4,6 +4,22 @@ All notable changes to PIXELPOCKET COLOR on M5Stack StopWatch are documented in 
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-10
+
+### Fixed — review of 2.2.0 (see `03. Testing/BUG_REPORT.md`, UX-16..UX-24)
+- Mini-game stars: Berry Catch can reach three stars (4 / 7 catches) and Retro
+  Memory counts rounds won (4 / 8), so one and two stars appear too.
+- Berry Catch: the falling berry and the catcher share one span, so they line
+  up at the field edges; the grassy floor no longer spills past the rounded
+  corners.
+- Retro Memory: pads bounce and ring for every press that counts (touch and
+  button B, the same pad twice included), and stay quiet during playback and
+  after the result card opens.
+- Simulator `--ux-tour`: a missing or unwritable output folder, a missing
+  folder argument, mixing with `--qa-shots` and failed screenshot writes now
+  exit with an error; only black fade frames are skipped.
+- Build: no deprecated LVGL flag calls left (no compiler warnings).
+
 ## [2.2.0] - 2026-12-10
 
 ### Added — graphics and animation pass (see `03. Testing/BUG_REPORT.md`, UX-01..UX-15)

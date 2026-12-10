@@ -67,7 +67,7 @@ lv_obj_t * plain_obj(lv_obj_t * parent) {
     lv_obj_remove_style_all(o);
     lv_obj_set_scrollable(o, false);
     lv_obj_set_clickable(o, false);
-    lv_obj_add_flag(o, LV_OBJ_FLAG_IGNORE_LAYOUT);
+    lv_obj_set_ignore_layout(o, true);
     lv_obj_set_hidden(o, true);
     return o;
 }
@@ -151,7 +151,7 @@ void fx_init(lv_obj_t * overlay) {
         lv_obj_t * img = lv_image_create(overlay);
         lv_obj_set_scrollable(img, false);
         lv_obj_set_clickable(img, false);
-        lv_obj_add_flag(img, LV_OBJ_FLAG_IGNORE_LAYOUT);
+        lv_obj_set_ignore_layout(img, true);
         lv_image_set_inner_align(img, LV_IMAGE_ALIGN_STRETCH);
         lv_image_set_antialias(img, false);
         lv_obj_set_hidden(img, true);
@@ -165,7 +165,7 @@ void fx_init(lv_obj_t * overlay) {
         s_popups[i] = Mover();
         lv_obj_t * label = lv_label_create(overlay);
         lv_obj_set_clickable(label, false);
-        lv_obj_add_flag(label, LV_OBJ_FLAG_IGNORE_LAYOUT);
+        lv_obj_set_ignore_layout(label, true);
         lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
         // A dark pill keeps coloured text readable on the bright scenery.
         lv_obj_set_style_bg_color(label, lv_color_hex(kColBg), LV_PART_MAIN);
