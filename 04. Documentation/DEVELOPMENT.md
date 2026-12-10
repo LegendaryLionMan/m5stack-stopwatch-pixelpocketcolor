@@ -90,6 +90,21 @@ python tools/make_gallery.py      # refresh the README gallery in qa_screenshots
 References are only replaced if both screenshot runs match. Do not update
 references merely to make a failing test pass.
 
+### UX tour (animation review)
+
+The QA shots are single frames. To review motion (effects, transitions,
+mini-games, evolution, AOD), the simulator can play a scripted tour of the
+whole app and save numbered frame captures:
+
+```powershell
+.pio\build\native\program.exe --ux-tour .tmp\ux-tour
+```
+
+The tour runs on simulated 16 ms frames with the fixed QA seed, so two runs
+produce the same frames. All UI effects (`src/ui/ui_fx.*`) are advanced by
+the frame time, never by the wall clock or `lv_anim`, which keeps both the
+tour and the pixel-exact QA deterministic.
+
 ## Asset pipeline
 
 Raw source media is stored under `02. Implementation/firmware/assets/raw/`

@@ -104,53 +104,108 @@ def rgb565a8_bytes(img: Image.Image) -> bytes:
     return bytes(rgb_plane) + bytes(a_plane)
 
 
-def clean_title_background(im: Image.Image) -> Image.Image:
-    """Replace the square box in bg_title with a circular cosmic viewport."""
-    w, h = im.size
-    cx, cy = w // 2, h // 2
-    r_inner = 380  # ~174 px radius on the 468x468 screen
-    px = im.load()
+def _hash2(x: int, y: int, salt: int) -> int:
+    v = ((x * 73856093) ^ (y * 19349663) ^ salt) & 0xFFFFFFFF
+    v = (((v >> 16) ^ v) * 0x45D9F3B) & 0xFFFFFFFF
+    v = (((v >> 16) ^ v) * 0x45D9F3B) & 0xFFFFFFFF
+    return (v >> 16) ^ v
 
-    def hash_cell(gx: int, gy: int) -> int:
-        v = ((gx * 73856093) ^ (gy * 19349663) ^ 0x51A7F00D) & 0xFFFFFFFF
-        v = ((v >> 16) ^ v) * 0x45D9F3B & 0xFFFFFFFF
-        return (v >> 16) ^ v
 
-    for y in range(h):
-        dy = y - cy
-        for x in range(w):
-            dx = x - cx
-            d2 = dx * dx + dy * dy
-            if d2 <= r_inner * r_inner:
-                px[x, y] = (8, 12, 32)
-            elif 152 <= x <= w - 152 and 152 <= y <= h - 152:
-                # Replace residual square corners with 8x8 pixel-art nebula clusters
-                hval = hash_cell(x // 8, y // 8)
-                if (hval % 19) == 0:
-                    px[x, y] = (242, 106, 134)
-                elif (hval % 7) == 0:
-                    px[x, y] = (54, 72, 148)
-                else:
-                    px[x, y] = (22, 28, 72)
+def _value_noise(x: float, y: float, cell: int, salt: int) -> float:
+    """Smooth 0..1 value noise from integer hashes (deterministic)."""
+    gx, gy = int(x // cell), int(y // cell)
+    fx, fy = (x / cell) - gx, (y / cell) - gy
+    fx = fx * fx * (3 - 2 * fx)
+    fy = fy * fy * (3 - 2 * fy)
 
-    # Sprinkle crisp 4x4 / 8x8 pixel stars inside the circular cosmic dome
+    def h(ix: int, iy: int) -> float:
+        return (_hash2(ix, iy, salt) & 0xFFFF) / 65535.0
+
+    top = h(gx, gy) * (1 - fx) + h(gx + 1, gy) * fx
+    bot = h(gx, gy + 1) * (1 - fx) + h(gx + 1, gy + 1) * fx
+    return top * (1 - fy) + bot * fy
+
+
+def procedural_title_background(size: int = BG_SIZE) -> Image.Image:
+    """Pixel-art night sky for the title screen, generated at sprite scale.
+
+    The previous title art was an AI image with garbled text in a box; this
+    replaces it with a deterministic scene: a dithered dusk gradient, soft
+    nebula clouds, a star field with a few cross sparkles and a rolling
+    horizon at the bottom of the round dial.  Same input, same bytes.
+    """
+    bayer = (
+        (0, 8, 2, 10),
+        (12, 4, 14, 6),
+        (3, 11, 1, 9),
+        (15, 7, 13, 5),
+    )
+    sky = [
+        (6, 8, 26), (10, 12, 38), (16, 16, 54), (26, 20, 70),
+        (40, 24, 84), (60, 28, 96), (88, 34, 104), (122, 42, 108),
+        (160, 56, 110), (204, 82, 112), (236, 120, 110),
+    ]
+    img = Image.new("RGB", (size, size))
+    px = img.load()
+    for y in range(size):
+        for x in range(size):
+            # Gradient position with a slow wave so the bands are not flat.
+            g = (y / (size - 1)) ** 1.35 * (len(sky) - 1)
+            g += (_value_noise(x, y, 28, 0x0B5E55ED) - 0.5) * 1.1
+            neb = _value_noise(x, y, 22, 0x2F6B8A11) * 0.6 + _value_noise(x, y, 9, 0x13579BDF) * 0.4
+            if neb > 0.58 and y < size * 0.78:
+                g += (neb - 0.58) * 4.0
+            threshold = (bayer[y & 3][x & 3] + 0.5) / 16.0
+            idx = int(g) + (1 if (g - int(g)) > threshold else 0)
+            idx = max(0, min(len(sky) - 1, idx))
+            px[x, y] = sky[idx]
+
+    # Rolling twin horizons (far hills lighter, near hills darker).
+    for x in range(size):
+        far = int(size * 0.80 + 7 * _value_noise(x, 0, 30, 0x77AA11) + 4 * _value_noise(x, 3, 11, 0x1234))
+        near = int(size * 0.87 + 9 * _value_noise(x, 9, 38, 0xABCDEF) + 3 * _value_noise(x, 7, 13, 0x4321))
+        for y in range(far, size):
+            px[x, y] = (46, 22, 70) if y < near else (20, 12, 40)
+        px[x, far] = (98, 46, 112)
+        if near < size:
+            px[x, near] = (58, 26, 86)
+
+    # Stars: only above the horizon, denser at the top of the sky.
+    horizon = int(size * 0.80)
+    star_cols = ((255, 236, 180), (180, 214, 255), (255, 180, 214), (236, 236, 255))
+    for y in range(horizon - 4):
+        for x in range(size):
+            h = _hash2(x, y, 0x5EEDC0DE)
+            chance = 52 + int(y * 1.3)
+            if h % chance == 0:
+                px[x, y] = star_cols[(h >> 8) & 3]
+    sparkles = 0
     seed = 0x51A7F00D
-    count = 0
-    while count < 68:
+    while sparkles < 9:
         seed = (seed * 1664525 + 1013904223) & 0xFFFFFFFF
-        sx = 140 + (seed % (w - 280))
+        sx = 20 + (seed >> 8) % (size - 40)
         seed = (seed * 1664525 + 1013904223) & 0xFFFFFFFF
-        sy = 140 + (seed % (h - 280))
-        if (sx - cx) ** 2 + (sy - cy) ** 2 > (r_inner - 16) ** 2:
+        sy = 16 + (seed >> 8) % (horizon - 40)
+        if (sx - size / 2) ** 2 + (sy - size / 2) ** 2 > (size / 2 - 14) ** 2:
             continue
-        col = (255, 215, 130) if (seed & 3) == 0 else ((96, 180, 255) if (seed & 3) == 1 else (175, 190, 230))
-        sz = 8 if (seed & 7) == 0 else 4
-        for dy in range(sz):
-            for dx in range(sz):
-                if sx + dx < w and sy + dy < h:
-                    px[sx + dx, sy + dy] = col
-        count += 1
-    return im
+        col = star_cols[sparkles & 3]
+        arm = 2 + (seed & 1)
+        for d in range(-arm, arm + 1):
+            px[sx + d, sy] = col
+            px[sx, sy + d] = col
+        px[sx, sy] = (255, 255, 255)
+        sparkles += 1
+    # A pixel moon in the upper right.
+    mx, my, mr = int(size * 0.73), int(size * 0.24), 11
+    for y in range(my - mr, my + mr + 1):
+        for x in range(mx - mr, mx + mr + 1):
+            d = (x - mx) ** 2 + (y - my) ** 2
+            if d <= mr * mr:
+                inner = (x - mx + 5) ** 2 + (y - my - 3) ** 2
+                px[x, y] = (255, 232, 170) if inner > (mr - 2) ** 2 else (255, 246, 214)
+            elif d <= (mr + 3) ** 2 and ((x + y) & 1) == 0:
+                px[x, y] = tuple(min(255, c + 40) for c in px[x, y])
+    return img
 
 
 def extract_clean_portrait(im: Image.Image, target_size: int) -> Image.Image:
@@ -352,9 +407,11 @@ def build_backgrounds(raw_dir: str, missing: list) -> tuple[int, dict, str]:
         with Image.open(path) as im:
             rgb = im.convert("RGB")
             if fname == "bg_title":
-                rgb = clean_title_background(rgb)
-            rgb = rgb.resize((BG_SIZE, BG_SIZE), Image.Resampling.NEAREST)
-            rgb = retro_quantise_rgb(rgb, colors=32)
+                # Procedural pixel art (the raw image carries garbled text).
+                rgb = procedural_title_background(BG_SIZE)
+            else:
+                rgb = rgb.resize((BG_SIZE, BG_SIZE), Image.Resampling.NEAREST)
+                rgb = retro_quantise_rgb(rgb, colors=32)
         data = rgb565_bytes(rgb)
         total += len(data)
         sizes[fname] = len(data)

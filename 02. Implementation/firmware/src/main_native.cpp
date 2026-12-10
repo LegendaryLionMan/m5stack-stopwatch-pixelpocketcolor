@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <string>
 #include <thread>
 
 #ifdef _WIN32
@@ -227,7 +228,7 @@ bool qa_shots(const char * dir, uint32_t seed) {
     // 05 - the evolution cinematic.
     game::apply(game::Action::DebugSetLevel, 100);
     stopwatch::ui::show(stopwatch::ui::Screen::Evolution);
-    render_frames(16);
+    render_frames(40);   // past the opening flash
     if (!shot(dir, "05_evolution_lv100.png")) return false;
 
     // 06 - the stats and trophy dex.
@@ -246,6 +247,191 @@ bool qa_shots(const char * dir, uint32_t seed) {
     stopwatch::ui::set_aod(false, 12, 34, true);
 
     printf("QA screenshots done.\n");
+    fflush(stdout);
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+//  UX tour: every screen and state plus animation frame strips, for design
+//  review (not compared against references). Game events reach the UI, as in
+//  the interactive loop, so toasts and celebrations appear.
+// ---------------------------------------------------------------------------
+
+void tour_frames(int count) {
+    for (int i = 0; i < count; ++i) {
+        lv_tick_inc(16);
+        game::tick(16);
+        game::Event gev;
+        while (game::event_pop(&gev)) {
+            stopwatch::ui::on_event(gev);
+        }
+        stopwatch::ui::tick(16);
+        lv_timer_handler();
+        std::this_thread::sleep_for(std::chrono::milliseconds(16));
+    }
+}
+
+int s_tour_index = 0;
+
+bool tour_shot(const char * dir, const char * name) {
+    char file[160];
+    snprintf(file, sizeof(file), "%03d_%s.png", ++s_tour_index, name);
+    shot(dir, file);  // an all-black frame (fade in or out) is skipped, not fatal
+    return true;
+}
+
+// `frames` captures, `step` frames (16 ms each) apart.
+bool tour_strip(const char * dir, const char * name, int frames, int step) {
+    for (int i = 0; i < frames; ++i) {
+        char label[128];
+        snprintf(label, sizeof(label), "%s_f%02d", name, i);
+        if (!tour_shot(dir, label)) return false;
+        tour_frames(step);
+    }
+    return true;
+}
+
+void tour_key(stopwatch::ui::Key key, int settle = 12) {
+    stopwatch::ui::on_key(key, 0);
+    tour_frames(settle);
+}
+
+bool ux_tour(const char * dir, uint32_t seed) {
+    using stopwatch::ui::Key;
+    using stopwatch::ui::Screen;
+    printf("Rendering the UX tour into %s\n", dir);
+    fflush(stdout);
+    game::minigame_seed(seed);
+    stopwatch::ui::set_clock(12, 34, true);
+    stopwatch::ui::set_battery(82);
+    stopwatch::ui::set_aod(false, 12, 34, true);
+
+    // Title and egg carousel.
+    game::reset(game::Species::Pyrobit);
+    stopwatch::ui::show(Screen::Title);
+    if (!tour_strip(dir, "title_enter", 6, 4)) return false;
+    tour_key(Key::A, 2);
+    if (!tour_strip(dir, "title_next_egg", 6, 3)) return false;
+    tour_key(Key::A, 20);
+    if (!tour_shot(dir, "title_third_egg")) return false;
+
+    // Egg on the stage, before hatching.
+    game::reset(game::Species::Pyrobit);
+    stopwatch::ui::show(Screen::Stage);
+    tour_frames(20);
+    if (!tour_shot(dir, "stage_egg")) return false;
+    tour_key(Key::B, 2);
+    if (!tour_strip(dir, "stage_egg_tap", 6, 3)) return false;
+
+    // Hatch.
+    game::apply(game::Action::DebugHatch, 0);
+    if (!tour_strip(dir, "hatch", 10, 6)) return false;
+
+    // Living stage across the day.
+    game::apply(game::Action::DebugSetLevel, 12);
+    game::apply(game::Action::DebugCoins, 0);
+    game::apply(game::Action::DebugTimeOfDay, 0);
+    stopwatch::ui::show(Screen::Stage);
+    tour_frames(30);
+    if (!tour_strip(dir, "stage_idle_day", 12, 8)) return false;
+    game::apply(game::Action::DebugTimeOfDay, 1);
+    tour_frames(30);
+    if (!tour_shot(dir, "stage_sunset")) return false;
+    game::apply(game::Action::DebugTimeOfDay, 2);
+    tour_frames(30);
+    if (!tour_shot(dir, "stage_night")) return false;
+    game::apply(game::Action::DebugTimeOfDay, 0);
+    tour_frames(30);
+
+    // Dock navigation on the stage.
+    for (int i = 0; i < 6; ++i) {
+        tour_key(Key::A, 10);
+        char label[32];
+        snprintf(label, sizeof(label), "stage_dock_sel%d", i + 1);
+        if (!tour_shot(dir, label)) return false;
+    }
+    stopwatch::ui::show(Screen::Stage);
+    tour_frames(20);
+
+    // Care states.
+    game::apply(game::Action::DebugPoop, 3);
+    game::apply(game::Action::DebugPoop, 3);
+    tour_frames(30);
+    if (!tour_shot(dir, "stage_poop")) return false;
+    game::apply(game::Action::DebugSick, 0);
+    tour_frames(30);
+    if (!tour_shot(dir, "stage_sick")) return false;
+    game::apply(game::Action::Heal, 0);
+    game::apply(game::Action::Clean, 0);
+    if (!tour_strip(dir, "stage_after_care", 8, 4)) return false;
+
+    // Interactions.
+    tour_key(Key::PetHug, 1);
+    if (!tour_strip(dir, "pet_hug", 12, 4)) return false;
+    game::apply(game::Action::FeedSteak, 0);
+    if (!tour_strip(dir, "feed_steak", 12, 4)) return false;
+    game::apply(game::Action::DebugLevelUp, 0);
+    if (!tour_strip(dir, "level_up", 12, 5)) return false;
+    tour_key(Key::Shake, 1);
+    if (!tour_strip(dir, "shake", 8, 4)) return false;
+    game::apply(game::Action::SleepToggle, 0);
+    tour_frames(30);
+    if (!tour_strip(dir, "sleeping", 6, 8)) return false;
+    game::apply(game::Action::SleepToggle, 0);
+    tour_frames(30);
+
+    // Menus.
+    const struct { Screen screen; const char * name; } menus[] = {
+        {Screen::Feed, "menu_feed"},         {Screen::Play, "menu_play"},
+        {Screen::More, "menu_more"},         {Screen::Shop, "menu_shop"},
+        {Screen::Wardrobe, "menu_wardrobe"}, {Screen::Stats, "menu_stats"},
+        {Screen::Settings, "menu_settings"}, {Screen::Debug, "menu_debug"},
+    };
+    game::apply(game::Action::DebugCoins, 2500);
+    for (const auto & menu : menus) {
+        stopwatch::ui::show(menu.screen);
+        if (!tour_strip(dir, menu.name, 3, 4)) return false;
+        tour_frames(16);
+        if (!tour_shot(dir, (std::string(menu.name) + "_settled").c_str())) return false;
+        tour_key(Key::A, 10);
+        if (!tour_shot(dir, (std::string(menu.name) + "_next").c_str())) return false;
+    }
+
+    // Mini-games: start, play and result.
+    const struct { game::MiniGameKind kind; const char * name; } games[] = {
+        {game::MiniGameKind::BerryCatch, "game_berry"},
+        {game::MiniGameKind::TimingStrike, "game_timing"},
+        {game::MiniGameKind::RetroMemory, "game_memory"},
+    };
+    for (const auto & entry : games) {
+        game::minigame_start(entry.kind);
+        stopwatch::ui::show(Screen::MiniGame);
+        if (!tour_strip(dir, entry.name, 8, 12)) return false;
+        tour_key(Key::B, 2);
+        if (!tour_strip(dir, (std::string(entry.name) + "_press").c_str(), 4, 3)) return false;
+        for (int i = 0; i < 2400 && game::in_minigame(); i += 30) {
+            tour_frames(30);
+        }
+        if (!tour_strip(dir, (std::string(entry.name) + "_result").c_str(), 4, 10)) return false;
+        game::minigame_stop();
+    }
+
+    // Evolution cinematic.
+    game::apply(game::Action::DebugSetLevel, 100);
+    stopwatch::ui::show(Screen::Evolution);
+    if (!tour_strip(dir, "evolution", 16, 10)) return false;
+
+    // Toast and the Always-On Display.
+    stopwatch::ui::show(Screen::Stage);
+    tour_frames(30);
+    game::apply(game::Action::BuyHat, 250);
+    if (!tour_strip(dir, "toast", 4, 6)) return false;
+    stopwatch::ui::set_aod(true, 12, 34, true);
+    if (!tour_strip(dir, "aod", 3, 30)) return false;
+    stopwatch::ui::set_aod(false, 12, 34, true);
+    if (!tour_strip(dir, "aod_wake", 4, 4)) return false;
+
+    printf("UX tour done: %d captures.\n", s_tour_index);
     fflush(stdout);
     return true;
 }
@@ -783,11 +969,16 @@ bool run_storage_tests() {
 
 int main(int argc, char ** argv) {
     const char * qa_dir = nullptr;
+    bool ux_tour_mode = false;
     uint32_t qa_seed = 0x9e3779b9u;
     bool run_save_test_mode = false;
     bool run_storage_test_mode = false;
     for (int i = 1; i < argc; ++i) {
-        if (strcmp(argv[i], "--qa-shots") == 0) {
+        if (strcmp(argv[i], "--ux-tour") == 0 && i + 1 < argc) {
+            qa_dir = argv[++i];
+            ux_tour_mode = true;
+        }
+        else if (strcmp(argv[i], "--qa-shots") == 0) {
             if (i + 1 >= argc) {
                 printf("--qa-shots requires an output directory.\n");
                 return 2;
@@ -874,6 +1065,7 @@ int main(int argc, char ** argv) {
 #else
         mkdir(qa_dir, 0755);
 #endif
+        if (ux_tour_mode) return ux_tour(qa_dir, qa_seed) ? 0 : 1;
         return qa_shots(qa_dir, qa_seed) ? 0 : 1;
     }
 

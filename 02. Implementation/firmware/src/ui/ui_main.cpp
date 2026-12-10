@@ -225,6 +225,9 @@ void show(Screen screen) {
         slot.built = true;
     }
 
+    // Effects belong to the screen that started them.
+    if (screen != s_current) particles_clear();
+
     for (int i = 0; i < kModuleCount; ++i) {
         if (i == index) continue;
         lv_obj_set_hidden(s_modules[i].container, true);
@@ -251,15 +254,20 @@ void tick(uint32_t dt_ms) {
 
 // ---------------------------------------------------------------------------
 void on_event(const game::Event & ev) {
+    const bool on_stage = (s_current == Screen::Stage);
     switch (ev.kind) {
         case game::EventKind::VoiceHatch:
             toast("HATCHED!", kColGold);
-            particle_spawn(Icon::Sparkle, kColGold);
+            if (on_stage) stage_fx(StageFx::Hatch);
             break;
 
         case game::EventKind::VoiceLevelUp:
-            toast("LEVEL UP!", kColGold);
-            particle_spawn(Icon::Sparkle, kColGold);
+        {
+            char msg[24];
+            snprintf(msg, sizeof(msg), "LEVEL %u!", static_cast<unsigned>(game::state().level));
+            toast(msg, kColGold);
+        }
+            if (on_stage) stage_fx(StageFx::LevelUp);
             break;
 
         case game::EventKind::VoiceEvolve:
@@ -268,7 +276,7 @@ void on_event(const game::Event & ev) {
             break;
 
         case game::EventKind::VoiceHappy:
-            particle_spawn(Icon::Heart, kColPink);
+            if (on_stage) stage_fx(StageFx::Happy);
             break;
 
         case game::EventKind::VoiceSick:
@@ -277,6 +285,14 @@ void on_event(const game::Event & ev) {
 
         case game::EventKind::VoiceAlert:
             toast("PLAY WITH ME!", kColOrange);
+            break;
+
+        case game::EventKind::ToneCoin:
+            if (s_current == Screen::MiniGame) minigame_fx(true);
+            break;
+
+        case game::EventKind::ToneFail:
+            if (s_current == Screen::MiniGame) minigame_fx(false);
             break;
 
         default:

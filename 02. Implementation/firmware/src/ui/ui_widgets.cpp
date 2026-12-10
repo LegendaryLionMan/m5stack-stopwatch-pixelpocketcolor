@@ -5,6 +5,8 @@
 // ---------------------------------------------------------------------------
 #include "ui/ui_widgets.h"
 
+#include "ui/ui_fx.h"
+
 #include <string.h>
 
 namespace stopwatch {
@@ -96,6 +98,71 @@ lv_obj_t * build_row(List * list) {
 /// The row width comes from `list->width` rather than from the container:
 /// LVGL only measures an object during its layout pass, so a container that
 /// was created a moment ago still reports a width of zero.
+/// Keep the title and the right hand value from overlapping: a value that
+/// does not fit next to the title drops to the small font, and a title that
+/// still does not fit is shortened with an ellipsis.
+void fit_row(List * list, lv_obj_t * row) {
+    if (list == nullptr || row == nullptr) return;
+    lv_obj_t * title = lv_obj_get_child(row, 1);
+    lv_obj_t * value = lv_obj_get_child(row, 2);
+    if (title == nullptr || value == nullptr) return;
+
+    const lv_coord_t title_x = 54;
+    const lv_coord_t right_pad = 16;
+    const lv_coord_t gap = 10;
+    const lv_coord_t room = list->width - title_x - right_pad;
+
+    lv_point_t tsize;
+    lv_point_t vsize;
+    const char * ttext = lv_label_get_text(title);
+    const char * vtext = lv_label_get_text(value);
+    lv_text_get_size(&tsize, ttext, font_small(), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    lv_text_get_size(&vsize, vtext, font_small(), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+
+    const lv_font_t * vfont = font_small();
+    if (vsize.x > 0 && tsize.x + gap + vsize.x > room) {
+        vfont = font_tiny();
+        lv_text_get_size(&vsize, vtext, vfont, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    }
+    if (lv_obj_get_style_text_font(value, LV_PART_MAIN) != vfont) {
+        lv_obj_set_style_text_font(value, vfont, LV_PART_MAIN);
+    }
+
+    const lv_coord_t title_room = room - (vsize.x > 0 ? vsize.x + gap : 0);
+    const lv_font_t * tfont = font_small();
+    if (tsize.x > title_room) {
+        tfont = font_sub();
+        lv_text_get_size(&tsize, ttext, tfont, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    }
+    if (lv_obj_get_style_text_font(title, LV_PART_MAIN) != tfont) {
+        lv_obj_set_style_text_font(title, tfont, LV_PART_MAIN);
+    }
+    if (tsize.x > title_room) {
+        // A fixed height keeps LONG_DOT on one line (with content height the
+        // label would wrap instead of shortening).
+        lv_label_set_long_mode(title, LV_LABEL_LONG_DOT);
+        lv_obj_set_size(title, title_room, lv_font_get_line_height(tfont));
+    } else {
+        lv_label_set_long_mode(title, LV_LABEL_LONG_WRAP);
+        lv_obj_set_size(title, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    }
+    // Keep the title vertically centred whatever its font.
+    lv_obj_set_y(title, (lv_obj_get_style_height(row, LV_PART_MAIN) - lv_font_get_line_height(tfont)) / 2);
+    lv_obj_align(value, LV_ALIGN_RIGHT_MID, -right_pad, 0);
+}
+
+// --- menu row cascade and selection nudge -----------------------------------
+
+List * s_reveal_list = nullptr;
+uint32_t s_reveal_ms = 0;
+constexpr uint32_t kRevealStagger = 42;
+constexpr uint32_t kRevealRow = 210;
+constexpr lv_coord_t kRevealOffset = 44;
+
+lv_obj_t * s_nudge_row = nullptr;
+uint32_t s_nudge_ms = 0;
+constexpr uint32_t kNudgeMs = 240;
+
 void layout_row(List * list, lv_obj_t * row) {
     if (list == nullptr || row == nullptr) return;
 
@@ -256,8 +323,26 @@ void list_set_row_height(List * list, lv_coord_t row_height) {
     }
 }
 
+void list_forget(List * list) {
+    if (list == nullptr || s_reveal_list != list) return;
+    s_reveal_list = nullptr;
+    for (int i = 0; i < list->count; ++i) {
+        lv_obj_t * row = list->rows[i];
+        if (row == nullptr) continue;
+        lv_obj_set_style_translate_x(row, 0, LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(row, LV_OPA_COVER, LV_PART_MAIN);
+        lv_obj_remove_flag(row, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
 void list_clear(List * list) {
     if (list == nullptr) return;
+    list_forget(list);
+    if (s_nudge_row != nullptr) {
+        lv_obj_set_style_translate_x(s_nudge_row, 0, LV_PART_MAIN);
+        s_nudge_row = nullptr;
+        s_nudge_ms = 0;
+    }
     for (int i = 0; i < list->count; ++i) {
         if (list->rows[i] != nullptr) {
             if (list->cbs[i] != nullptr) lv_obj_remove_event_cb(list->rows[i], list->cbs[i]);
@@ -307,6 +392,8 @@ lv_obj_t * list_add(List * list, Icon id, const char * title, const char * value
         lv_obj_set_style_text_color(value_label, lv_color_hex(value_color), LV_PART_MAIN);
     }
 
+    fit_row(list, row);
+
     if (cb != nullptr) lv_obj_add_event_cb(row, cb, LV_EVENT_CLICKED, user_data);
     list->cbs[index] = cb;
     list->args[index] = user_data;
@@ -327,6 +414,28 @@ void list_set_value(lv_obj_t * row, const char * value, uint32_t color) {
         !lv_color_eq(lv_obj_get_style_text_color(value_label, LV_PART_MAIN), want)) {
         lv_obj_set_style_text_color(value_label, want, LV_PART_MAIN);
     }
+    if (text_changed) {
+        // The row width is set explicitly; read the style (the coordinates
+        // only update in LVGL's next layout pass).
+        List probe;
+        probe.width = lv_obj_get_style_width(row, LV_PART_MAIN);
+        fit_row(&probe, row);
+    }
+}
+
+void list_reveal(List * list) {
+    if (list == nullptr) return;
+    s_reveal_list = list;
+    s_reveal_ms = 0;
+    if (s_nudge_row != nullptr) lv_obj_set_style_translate_x(s_nudge_row, 0, LV_PART_MAIN);
+    s_nudge_row = nullptr;
+    s_nudge_ms = 0;
+    for (int i = 0; i < list->count; ++i) {
+        if (list->rows[i] == nullptr) continue;
+        lv_obj_set_style_translate_x(list->rows[i], kRevealOffset, LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(list->rows[i], LV_OPA_TRANSP, LV_PART_MAIN);
+        lv_obj_add_flag(list->rows[i], LV_OBJ_FLAG_HIDDEN);
+    }
 }
 
 void list_set_selected(List * list, int selected_index) {
@@ -336,6 +445,13 @@ void list_set_selected(List * list, int selected_index) {
         if (row == nullptr) continue;
         lv_obj_t * title = lv_obj_get_child(row, 1);
         if (i == selected_index) {
+            if (s_nudge_row != row && s_reveal_list == nullptr) {
+                if (s_nudge_row != nullptr) {
+                    lv_obj_set_style_translate_x(s_nudge_row, 0, LV_PART_MAIN);
+                }
+                s_nudge_row = row;
+                s_nudge_ms = kNudgeMs;
+            }
             lv_obj_set_style_bg_color(row, lv_color_hex(kColCardHi), LV_PART_MAIN);
             lv_obj_set_style_border_color(row, lv_color_hex(kColCyan), LV_PART_MAIN);
             lv_obj_set_style_border_width(row, 3, LV_PART_MAIN);
@@ -385,6 +501,7 @@ lv_obj_t * stat_bar(lv_obj_t * parent, Icon id, lv_coord_t x, lv_coord_t y,
     lv_obj_set_style_radius(bar, (h - 8) / 2, LV_PART_MAIN);
     lv_obj_set_style_bg_color(bar, lv_color_hex(fallback_color), LV_PART_INDICATOR);
     lv_obj_set_style_radius(bar, (h - 8) / 2, LV_PART_INDICATOR);
+    lv_obj_set_style_anim_duration(bar, 420, LV_PART_MAIN);
 
     return container;
 }
@@ -397,7 +514,8 @@ void stat_bar_set(lv_obj_t * container, uint8_t percent) {
     const uintptr_t prev_tag = reinterpret_cast<uintptr_t>(lv_obj_get_user_data(bar));
     if (prev_tag == tag) return;
     lv_obj_set_user_data(bar, reinterpret_cast<void *>(tag));
-    lv_bar_set_value(bar, percent, LV_ANIM_OFF);
+    // The first value snaps; later changes glide (LVGL's tick-driven anim).
+    lv_bar_set_value(bar, percent, prev_tag == 0u ? LV_ANIM_OFF : LV_ANIM_ON);
     const uint32_t col = stat_color(percent);
     if (prev_tag == 0u || stat_color(static_cast<uint8_t>(prev_tag - 1u)) != col) {
         lv_obj_set_style_bg_color(bar, lv_color_hex(col), LV_PART_INDICATOR);
@@ -471,59 +589,22 @@ void toast_set_anchor(lv_coord_t y) {
 
 void particle_spawn(Icon id, uint32_t color) {
     (void)color;
-    if (s_overlay == nullptr) return;
-
-    Particle * slot = nullptr;
-    for (int i = 0; i < kMaxParticles; ++i) {
-        if (!s_particles[i].used) {
-            slot = &s_particles[i];
-            break;
-        }
-    }
-    if (slot == nullptr) {
-        slot = &s_particles[0];
-        if (slot->obj != nullptr) lv_obj_delete(slot->obj);
-        slot->obj = nullptr;
-    }
-
-    if (slot->obj == nullptr) {
-        slot->obj = lv_obj_create(s_overlay);
-        lv_obj_remove_style_all(slot->obj);
-        lv_obj_set_size(slot->obj, 24, 24);
-        lv_obj_set_style_bg_opa(slot->obj, LV_OPA_TRANSP, LV_PART_MAIN);
-        lv_obj_set_style_pad_all(slot->obj, 0, LV_PART_MAIN);
-        lv_obj_set_style_border_width(slot->obj, 0, LV_PART_MAIN);
-        lv_obj_set_scrollable(slot->obj, false);
-        lv_obj_set_clickable(slot->obj, false);
-        lv_obj_t * img = icon_image(slot->obj, id, 0, 24);
-        if (img != nullptr) {
-            lv_obj_center(img);
-        }
-    }
-    else {
-        lv_obj_t * img = lv_obj_get_child(slot->obj, 0);
-        if (img != nullptr) {
-            const lv_image_dsc_t * dsc = icon(id);
-            if (dsc != nullptr) lv_image_set_src(img, dsc);
-        }
-        lv_obj_set_hidden(slot->obj, false);
-    }
-
-    const uint32_t h = (++s_spawn_seq) * 2654435761u;  // Knuth hash, deterministic
-    slot->x = 222.0f + (float)((h >> 8) % 80u) - 40.0f;
-    slot->y = 212.0f;
-    slot->vx = ((float)((h >> 16) % 30u) - 15.0f) * 0.35f;
-    slot->vy = -1.35f - (float)((h >> 24) % 5u) * 0.08f;
-    slot->total_ms = 1400;
-    slot->life_ms = 1400;
-    slot->used = true;
-    // Place it now: a reused object would otherwise flash at its old
-    // position until the next widgets_tick().
-    lv_obj_set_pos(slot->obj, (lv_coord_t)slot->x, (lv_coord_t)slot->y);
-    lv_obj_set_style_opa(slot->obj, LV_OPA_COVER, LV_PART_MAIN);
+    BurstSpec spec;
+    spec.x = 234;
+    spec.y = 182;
+    spec.count = 3;
+    spec.angle_min = 225;
+    spec.angle_max = 315;
+    spec.speed_min = 14;
+    spec.speed_max = 26;
+    spec.gravity = 2;
+    spec.life_ms = 1200;
+    spec.size = 24;
+    fx_burst(id, spec);
 }
 
 void particles_clear(void) {
+    fx_clear();
     for (int i = 0; i < kMaxParticles; ++i) {
         if (s_particles[i].obj != nullptr) {
             lv_obj_set_hidden(s_particles[i].obj, true);
@@ -539,6 +620,7 @@ void particles_clear(void) {
 
 void widgets_init(lv_obj_t * overlay) {
     s_overlay = overlay;
+    fx_init(overlay);
     s_toast = nullptr;
     s_spawn_seq = 0;
     for (int i = 0; i < kMaxParticles; ++i) {
@@ -547,6 +629,41 @@ void widgets_init(lv_obj_t * overlay) {
 }
 
 void widgets_tick(uint32_t dt_ms) {
+    fx_tick(dt_ms);
+
+    if (s_reveal_list != nullptr) {
+        s_reveal_ms += dt_ms;
+        bool done = true;
+        for (int i = 0; i < s_reveal_list->count; ++i) {
+            lv_obj_t * row = s_reveal_list->rows[i];
+            if (row == nullptr) continue;
+            const int32_t local = static_cast<int32_t>(s_reveal_ms) -
+                                  static_cast<int32_t>(i * kRevealStagger);
+            if (local < 0) { done = false; continue; }
+            lv_obj_remove_flag(row, LV_OBJ_FLAG_HIDDEN);
+            const int32_t t1024 = (local >= static_cast<int32_t>(kRevealRow))
+                                      ? 1024 : (local * 1024) / static_cast<int32_t>(kRevealRow);
+            if (t1024 < 1024) done = false;
+            const int32_t e = fx_ease_back(t1024);
+            lv_obj_set_style_translate_x(row, static_cast<lv_coord_t>((kRevealOffset * (1024 - e)) / 1024),
+                                         LV_PART_MAIN);
+            const int32_t fade = (t1024 * 2 > 1024) ? 1024 : t1024 * 2;
+            lv_obj_set_style_bg_opa(row, static_cast<lv_opa_t>((255 * fade) / 1024), LV_PART_MAIN);
+        }
+        if (done) s_reveal_list = nullptr;
+    }
+
+    if (s_nudge_row != nullptr && s_nudge_ms > 0) {
+        s_nudge_ms = (s_nudge_ms > dt_ms) ? (s_nudge_ms - dt_ms) : 0;
+        const int32_t t1024 = static_cast<int32_t>(((kNudgeMs - s_nudge_ms) * 1024u) / kNudgeMs);
+        const int32_t wave = fx_sin(t1024 / 2);   // half a sine: out and back
+        lv_obj_set_style_translate_x(s_nudge_row, static_cast<lv_coord_t>((7 * wave) / 1024),
+                                     LV_PART_MAIN);
+        if (s_nudge_ms == 0) {
+            lv_obj_set_style_translate_x(s_nudge_row, 0, LV_PART_MAIN);
+        }
+    }
+
     if (s_toast != nullptr && s_toast_ms > 0) {
         s_toast_ms = (s_toast_ms > dt_ms) ? (s_toast_ms - dt_ms) : 0;
         if (s_toast_ms == 0) {

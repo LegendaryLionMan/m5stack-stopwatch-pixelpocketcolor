@@ -148,6 +148,29 @@ given), **Open**.
 | NEW-16 | LOW | `companion/index.html` | Click handlers without error handling | **Fixed** · errors logged |
 | NEW-17 | LOW | `quick-reference.html` | Card said "Hold ≥ 1 s"; firmware long press is 380 ms (buttons) / 400 ms (touch) | **Fixed** · "~0.4 s" |
 
+### UI / UX review (UX-01…15, 2026-12-10)
+
+Found with the new simulator tour (`program.exe --ux-tour <dir>`, 225 frame
+captures of every screen, effect and mini-game) and compared before / after.
+
+| ID | Sev. | Area | Finding | Status · evidence |
+|---|---|---|---|---|
+| UX-01 | MEDIUM | `src/ui/ui_main.cpp`, `ui_widgets.cpp` | Particles from stage events kept flying over menus and mini-games | **Fixed** · effects routed to the visible screen only, `fx_clear()` on every screen change |
+| UX-02 | MEDIUM | `src/ui/ui_widgets.cpp` | Menu row titles ran into the right-hand value ("Timing Strike" / "5 ROUNDS", "No hats yet" / "VISIT SHOP") | **Fixed** · `fit_row()` measures both; long value → small font, long title → ellipsis |
+| UX-03 | LOW | `src/ui/ui_stage.cpp` | Pet nearly static when idle | **Fixed** · whole-pixel breathing bob + ground shadow |
+| UX-04 | LOW | `src/ui/ui_stage.cpp` | Dark translucent disc behind the pet looked muddy | **Fixed** · glass dome (light gradient, rim, highlight) |
+| UX-05 | LOW | `src/ui/ui_stage.cpp`, `ui_menus.cpp` | One weak particle per event (hug, feed, level-up, clean, heal) | **Fixed** · per-event effects in `stage_fx()` |
+| UX-06 | LOW | `src/ui/ui_stage.cpp` | No feedback on egg taps, hatch was a hard swap | **Fixed** · wobble, dust, milestone rings, flash + pop-in |
+| UX-07 | LOW | `src/ui/ui_stage.cpp` | Sleep shown only by a small Zzz badge | **Fixed** · dimmed dome, floating Z's |
+| UX-08 | LOW | `src/ui/ui_title.cpp` | Title static; carousel swapped instantly | **Fixed** · shrink/pop transition, bob, halo, twinkles |
+| UX-09 | LOW | `tools/build_assets.py` | Title background was an AI image with garbled text covered by a noisy pattern | **Fixed** · procedural pixel-art night sky (`procedural_title_background()`) |
+| UX-10 | LOW | `src/ui/ui_minigame.cpp` | Berry Catch: flat navy box, sparkle/skull items, star catcher | **Fixed** · sky field, berry icon, the pet as catcher, catch/bomb feedback |
+| UX-11 | LOW | `src/ui/ui_minigame.cpp` | Retro Memory pads identical when idle | **Fixed** · tinted pads, glow ring + bounce when lit |
+| UX-12 | LOW | `src/ui/ui_minigame.cpp` | Timing Strike had no hit feedback besides a MISS toast | **Fixed** · breathing sweet spot, HIT/GREAT/PERFECT popups, rings, miss shake |
+| UX-13 | LOW | `src/ui/ui_minigame.cpp` | Plain result card | **Fixed** · pop-in, reward count-up, 1–3 stars, confetti |
+| UX-14 | LOW | `src/ui/ui_stage.cpp` | Evolution only blinked the sprite | **Fixed** · flash, ring, orbiting sparkles |
+| UX-15 | — | `src/ui/ui_main.cpp` | AOD | **No change** · pure black with dim time is right for the AMOLED |
+
 ### Hardware observations (2026-12-09, C152 on COM3)
 
 - **OBS-01** · Before the sync the RTC read exactly one hour behind the PC

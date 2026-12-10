@@ -40,6 +40,7 @@ enum class Icon : uint8_t {
     ArrowRight,
     Back,
     Count,
+    Berry,
 
     /// Number of icons (not an icon itself).
     Num,

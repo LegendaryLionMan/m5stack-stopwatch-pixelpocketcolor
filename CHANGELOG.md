@@ -4,6 +4,47 @@ All notable changes to PIXELPOCKET COLOR on M5Stack StopWatch are documented in 
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-10
+
+### Added — graphics and animation pass (see `03. Testing/BUG_REPORT.md`, UX-01..UX-15)
+- A tick-driven effects layer (`src/ui/ui_fx.*`): icon bursts, confetti, bubbles
+  and crumbs, floating text, expanding rings and screen flashes, all from fixed
+  pools and advanced by the frame time so the simulator QA stays pixel-exact.
+- Stage: the pet breathes (idle bob with a ground shadow), the dome is now
+  glass instead of a dark disc, egg taps wobble the egg and puff dust (milestone
+  rings at one and two thirds), hatching flashes and pops the pet in, hugs
+  squeeze and throw hearts, food from the Feed menu flies to the pet for a
+  chomp with crumbs, level-ups throw confetti with a "LV.n" popup, cleaning
+  blows bubbles, healing pulses green, sleep dims the dome and floats Z's,
+  coins show "+nC" popups, the XP rim glides and fireflies come out at night.
+- Evolution: a white flash, a gold ring and sparkles orbiting the pet.
+- Title: a new procedural pixel-art night sky (replaces the AI image with
+  garbled text), the carousel shrinks the old companion away and pops the new
+  one in, the portrait breathes, the medallion pulses and the sky twinkles.
+- Menus: rows cascade in and the selected row nudges.
+- Mini-games: Berry Catch has a sky field with a grassy floor, a new berry
+  icon, the player's own pet as the catcher, catch sparkles and "+1", bomb
+  shake; Timing Strike has a breathing sweet spot, HIT / GREAT / PERFECT
+  popups and miss shake; Retro Memory pads keep their colour when idle, glow
+  and bounce when lit; the result card pops in, counts the rewards up and
+  awards one to three stars.
+- Simulator `--ux-tour <dir>` mode: a scripted, deterministic tour of the
+  whole app that saves frame captures for animation review.
+
+### Fixed
+- Particles from stage events no longer draw over menus and other screens;
+  effects are cleared on every screen change (UX-01).
+- Menu rows no longer let the title run into the value ("Timing Strike" /
+  "5 ROUNDS", "No hats yet" / "VISIT SHOP"): long values drop to the small
+  font and long titles end with an ellipsis (UX-02).
+
+### Changed
+- GitHub language statistics: generated asset headers are marked
+  `linguist-generated`, `lv_conf.h` and the mirrored skill examples
+  `linguist-vendored`, and firmware headers count as C++ (the app is C++20).
+- The README banner is rebuilt by `tools/make_gallery.py` from the
+  quick-reference logo and the real home-screen capture.
+
 ## [2.1.0] - 2026-12-09
 
 ### Fixed — audit of 2026-12-02 plus follow-up review (see `03. Testing/BUG_REPORT.md`)
