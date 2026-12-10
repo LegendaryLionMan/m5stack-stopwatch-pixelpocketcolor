@@ -170,6 +170,13 @@ captures of every screen, effect and mini-game) and compared before / after.
 | UX-13 | LOW | `src/ui/ui_minigame.cpp` | Plain result card | **Fixed** · pop-in, reward count-up, 1–3 stars, confetti |
 | UX-14 | LOW | `src/ui/ui_stage.cpp` | Evolution only blinked the sprite | **Fixed** · flash, ring, orbiting sparkles |
 | UX-15 | — | `src/ui/ui_main.cpp` | AOD | **No change** · pure black with dim time is right for the AMOLED |
+| UX-16 | MEDIUM | `src/ui/ui_minigame.cpp` | Berry Catch 3-star tier unreachable (needs 12, a perfect round scores ~9) | **Fixed** · tiers 4 / 7 (Kilo review of PR #2) |
+| UX-17 | MEDIUM | `src/ui/ui_minigame.cpp` | Retro Memory could only show 0 or 3 stars (engine clears combo on a wrong pad) | **Fixed** · rounds won from the failing length; tiers 4 / 8 |
+| UX-18 | LOW | `src/ui/ui_minigame.cpp` | Falling item and catcher used different spans, so equal percentages drifted apart at the edges | **Fixed** · shared span; reference `04_minigame.png` updated |
+| UX-19 | LOW | `src/ui/ui_minigame.cpp` | Square floor corners spilled outside the rounded Berry field | **Fixed** · clip-corner restored |
+| UX-20 | LOW | `src/ui/ui_minigame.cpp` | Memory pad pressed with BtnB (or the same pad twice) had no press feedback | **Fixed** · `pad_feedback()` on touch and BtnB |
+| UX-21 | LOW | `src/main_native.cpp` | `--ux-tour` hid unwritable output folders, ran the GUI without a folder, and mixed with `--qa-shots` | **Fixed** · writable-folder probe, missing argument and conflicting modes exit 2 |
+| UX-22 | LOW | `src/ui/ui_fx.cpp`, `ui_widgets.cpp` | New code used deprecated `lv_obj_add_flag` / `lv_obj_remove_flag` (build warnings) | **Fixed** · `lv_obj_set_ignore_layout` / `lv_obj_set_hidden` |
 
 ### Hardware observations (2026-12-09, C152 on COM3)
 

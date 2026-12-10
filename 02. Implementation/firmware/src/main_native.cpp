@@ -276,7 +276,23 @@ int s_tour_index = 0;
 bool tour_shot(const char * dir, const char * name) {
     char file[160];
     snprintf(file, sizeof(file), "%03d_%s.png", ++s_tour_index, name);
-    shot(dir, file);  // an all-black frame (fade in or out) is skipped, not fatal
+    // save_screenshot() refuses all-black frames (fade in or out) as well as
+    // write errors; the directory was proven writable in ux_tour(), so a
+    // false here is a skipped black frame, not a failure.
+    shot(dir, file);
+    return true;
+}
+
+/// The tour writes hundreds of files: fail early, with a clear message, if
+/// the output directory is missing or read-only (e.g. a nested path whose
+/// parent does not exist, which the single-level mkdir cannot create).
+bool tour_dir_writable(const char * dir) {
+    char probe[512];
+    snprintf(probe, sizeof(probe), "%s/.ux-tour-probe", dir);
+    FILE * f = fopen(probe, "wb");
+    if (f == nullptr) return false;
+    fclose(f);
+    remove(probe);
     return true;
 }
 
@@ -299,6 +315,10 @@ void tour_key(stopwatch::ui::Key key, int settle = 12) {
 bool ux_tour(const char * dir, uint32_t seed) {
     using stopwatch::ui::Key;
     using stopwatch::ui::Screen;
+    if (!tour_dir_writable(dir)) {
+        printf("Cannot write to %s (does its parent folder exist?)\n", dir);
+        return false;
+    }
     printf("Rendering the UX tour into %s\n", dir);
     fflush(stdout);
     game::minigame_seed(seed);
@@ -974,16 +994,18 @@ int main(int argc, char ** argv) {
     bool run_save_test_mode = false;
     bool run_storage_test_mode = false;
     for (int i = 1; i < argc; ++i) {
-        if (strcmp(argv[i], "--ux-tour") == 0 && i + 1 < argc) {
-            qa_dir = argv[++i];
-            ux_tour_mode = true;
-        }
-        else if (strcmp(argv[i], "--qa-shots") == 0) {
+        if (strcmp(argv[i], "--ux-tour") == 0 || strcmp(argv[i], "--qa-shots") == 0) {
+            const bool tour = (argv[i][2] == 'u');
             if (i + 1 >= argc) {
-                printf("--qa-shots requires an output directory.\n");
+                printf("%s requires an output directory.\n", argv[i]);
+                return 2;
+            }
+            if (qa_dir != nullptr) {
+                printf("--ux-tour and --qa-shots are separate modes; pass only one.\n");
                 return 2;
             }
             qa_dir = argv[++i];
+            ux_tour_mode = tour;
         }
         else if (strcmp(argv[i], "--qa-save-tests") == 0) {
             run_save_test_mode = true;

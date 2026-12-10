@@ -130,10 +130,18 @@ void on_timing_tapped(lv_event_t * e) {
     game::minigame_input(game::Action::MiniTimingHit, 0);
 }
 
+/// Press bounce and ring on a Memory pad (touch and BtnB alike, also when
+/// the same pad is pressed twice in a row and lit_pad does not change).
+void pad_feedback(int i) {
+    if (i < 0 || i > 3) return;
+    s_pad_press_ms[i] = 220;
+    fx_ring(120 + (i % 2) * 122 + 53, 108 + (i / 2) * 114 + 53, kMemColors[i], 50, 74, 360, 4);
+}
+
 void on_pad_clicked(lv_event_t * e) {
     const intptr_t pad = (intptr_t)lv_event_get_user_data(e);
     s_selected_pad = static_cast<int>(pad & 0x03);
-    s_pad_press_ms[s_selected_pad] = 220;
+    pad_feedback(s_selected_pad);
     game::minigame_input(game::Action::MiniMemoryPad, (uint32_t)pad);
 }
 
@@ -195,6 +203,7 @@ void minigame_create(lv_obj_t * parent) {
     lv_obj_set_style_border_color(s_berry_field, lv_color_hex(0x9BE7FF), LV_PART_MAIN);
     lv_obj_set_style_border_opa(s_berry_field, 170, LV_PART_MAIN);
     lv_obj_set_style_border_width(s_berry_field, 3, LV_PART_MAIN);
+    lv_obj_set_style_clip_corner(s_berry_field, true, LV_PART_MAIN);
 
     // Floor strip and a few background clouds (static: drawn once).
     lv_obj_t * floor = card(s_berry_field, 0, kFieldH - 30, kFieldW, 30, 0x2E9E5B, 0);
@@ -467,10 +476,20 @@ void minigame_enter(Screen screen) {
 }
 
 uint8_t stars_for(const game::MiniGameState & mg) {
+    // Berry Catch: one item falls at a time and is only catchable near the
+    // floor, so a perfect 25 s round scores about 9.
     uint32_t s = mg.score;
-    uint32_t two = 6, three = 12;
+    uint32_t two = 4, three = 7;
     if (mg.kind == game::MiniGameKind::TimingStrike) { two = 3; three = 5; }
-    if (mg.kind == game::MiniGameKind::RetroMemory) { s = mg.combo; two = 3; three = 6; }  // rounds won
+    if (mg.kind == game::MiniGameKind::RetroMemory) {
+        // Rounds won: the engine clears combo and score on a wrong pad, so a
+        // failed game counts the rounds before the failing length (start 1);
+        // a finished game has won all 8.
+        s = (mg.combo > 0) ? mg.combo
+                           : (mg.sequence_length > 0 ? mg.sequence_length - 1u : 0u);
+        two = 4;
+        three = 8;
+    }
     if (s >= three) return 3;
     if (s >= two) return 2;
     return (s > 0) ? 1 : 0;
@@ -535,12 +554,14 @@ void minigame_tick(uint32_t dt_ms) {
 
     // --- Berry Catch (local coordinates inside s_berry_field) -------------
     if (mg.kind == game::MiniGameKind::BerryCatch) {
-        const lv_coord_t span_x = kFieldW - kFieldPadX * 2 - kFieldIconSize;
         const lv_coord_t span_y = kFieldH - 64;
 
         if (s_berry_item != nullptr) {
+            // Same horizontal span as the catcher, so equal percentages (how
+            // the engine judges a catch) line the two centres up.
+            const lv_coord_t cspan = kFieldW - kFieldPadX * 2 - kCatcherSize;
             lv_obj_set_pos(s_berry_item,
-                           kFieldPadX + (mg.item_x * span_x) / 100,
+                           kFieldPadX + (mg.item_x * cspan) / 100 + kCatcherSize / 2 - 18,
                            8 + (mg.item_y * span_y) / 100);
             const lv_image_dsc_t * dsc = icon((mg.item_kind == 0) ? Icon::Berry : Icon::Skull);
             if (dsc != nullptr && lv_image_get_src(s_berry_item) != dsc) {
@@ -590,7 +611,8 @@ void minigame_tick(uint32_t dt_ms) {
         s_last_combo = mg.combo;
         if (mg.lit_pad != s_last_lit) {
             s_last_lit = mg.lit_pad;
-            if (mg.lit_pad >= 0 && mg.lit_pad < 4) {
+            // Playback only: the player's own presses ring in pad_feedback().
+            if (mg.showing && mg.lit_pad >= 0 && mg.lit_pad < 4) {
                 const int i = mg.lit_pad;
                 const lv_coord_t px = 120 + (i % 2) * 122 + 53;
                 const lv_coord_t py = 108 + (i / 2) * 114 + 53;
@@ -692,6 +714,7 @@ bool minigame_key(Key key, uint32_t param) {
             }
             if (mg.kind == game::MiniGameKind::RetroMemory) {
                 game::minigame_input(game::Action::MiniMemoryPad, (uint32_t)s_selected_pad);
+                pad_feedback(s_selected_pad);
                 return true;
             }
             return false;
