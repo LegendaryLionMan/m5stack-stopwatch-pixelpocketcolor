@@ -7,10 +7,3 @@ updates:
     labels:
       - dependencies
       - ci
-  - package-ecosystem: "npm"
-    directory: "/03. Testing/companion"
-    schedule:
-      interval: "weekly"
-    labels:
-      - dependencies
-      - qa
