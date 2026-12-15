@@ -6,10 +6,15 @@ on:
     paths:
       - "quick-reference.html"
       - "companion/**"
+      - "tools/branding.json"
+      - "tools/build_pages_hub.py"
       - "04. Documentation/header-banner.png"
-      - "04. Documentation/logo.svg"
+      - "docs/header-banner*.png"
       - "04. Documentation/DEVELOPMENT.md"
+      - "project-status.json"
       - ".github/workflows/pages.yml"
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -23,58 +28,21 @@ concurrency:
 
 jobs:
   build-pages:
-    # Pages needs a public repository (or a paid plan) with Pages set to
-    # "GitHub Actions"; skip while the repository is private.
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Stage zero-CDN static Owner Hub bundle
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Download latest merged firmware binaries for ESP Web Tools
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p ".tmp/pages-site/companion" ".tmp/pages-site/04. Documentation"
-          cp quick-reference.html ".tmp/pages-site/quick-reference.html"
-          cp companion/index.html ".tmp/pages-site/companion/index.html"
-          cp "04. Documentation/header-banner.png" ".tmp/pages-site/04. Documentation/header-banner.png"
-          cp "04. Documentation/logo.svg" ".tmp/pages-site/04. Documentation/logo.svg"
-          mkdir -p ".tmp/pages-site/qa_screenshots"
-          cp qa_screenshots/01_watch_idle.png ".tmp/pages-site/qa_screenshots/01_watch_idle.png"
-          cp "04. Documentation/DEVELOPMENT.md" ".tmp/pages-site/04. Documentation/DEVELOPMENT.md"
-          cat <<'EOF' > ".tmp/pages-site/index.html"
-          <!doctype html>
-          <html lang="en">
-          <head>
-            <meta charset="utf-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1">
-            <meta name="color-scheme" content="dark">
-            <title>PIXELPOCKET COLOUR — Owner Hub &amp; Setup Companion</title>
-            <style>
-              body { margin: 0; font-family: system-ui, sans-serif; background: #070b16; color: #f8fafc;
-                     min-height: 100vh; display: grid; place-items: center; padding: 1.5rem; }
-              main { max-width: 780px; width: 100%; background: #0e1730; border: 1px solid #2b3a55;
-                     border-radius: 16px; padding: 1.75rem; box-sizing: border-box; }
-              img { width: 100%; border-radius: 10px; display: block; margin-bottom: 1.25rem; }
-              h1 { margin: 0 0 .5rem; font-size: 1.75rem; }
-              p { color: #cbd5e1; line-height: 1.55; margin: 0 0 1.25rem; }
-              .actions { display: flex; flex-wrap: wrap; gap: .75rem; }
-              a.btn { display: inline-flex; align-items: center; min-height: 44px; padding: .6rem 1.15rem;
-                      border-radius: 10px; font-weight: 700; text-decoration: none; }
-              .primary { background: #c8f690; color: #172013; }
-              .secondary { background: #1e293b; color: #f8fafc; border: 1px solid #475569; }
-            </style>
-          </head>
-          <body>
-            <main>
-              <img src="04.%20Documentation/header-banner.png" alt="PIXELPOCKET COLOUR">
-              <h1>PIXELPOCKET COLOUR Owner Hub</h1>
-              <p>Connect over USB Web Serial (Chrome or Edge on HTTPS) or open the printable quick-reference card.</p>
-              <div class="actions">
-                <a class="btn primary" href="companion/index.html">Open USB Setup Companion</a>
-                <a class="btn secondary" href="quick-reference.html">Open Printable Quick Reference</a>
-              </div>
-            </main>
-          </body>
-          </html>
-          EOF
+          mkdir -p .tmp/pages-firmware
+          gh release download --repo "${{ github.repository }}" --pattern "*-merged.bin" --dir .tmp/pages-firmware || true
+      - name: Stage Owner Hub & ESP Web Tools manifest
+        run: python tools/build_pages_hub.py --out .tmp/pages-site --firmware-dir .tmp/pages-firmware
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
