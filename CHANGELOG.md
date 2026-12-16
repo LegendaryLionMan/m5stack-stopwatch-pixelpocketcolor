@@ -4,11 +4,20 @@ All notable changes to PIXELPOCKET COLOR on M5Stack StopWatch are documented in 
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-16
+
 ### Changed
 - Synced StopWatch boilerplate `v1.7.2`: added blocking release security gate (`tools/security_gate.py`, credentials + `.gitignore` verification, CycloneDX SBOM, SLSA build provenance), opt-in dependency health & update checks (`tools/deps_check.py`, `tools/deps-policy.json`, Dependabot), ESP32-S3 Flash/DRAM budget scorecard (`tools/firmware_budget.py`), `security-and-deps` skill parity, hardened `.gitignore`, and unified `auto-release.yml` on-merge automation.
 - Synced boilerplate `v1.7.1` (`04. Documentation/STACK-REFERENCE.md`, `lvgl.io/docs/open` & C152 full-stack docs/skills, `tools/bench_hw.py` `esptool v5` reset handling, `tools/check_owner_card.py` Playwright fallback, and `tools/build_pages_hub.py` + `pages.yml` ESP Web Tools hub).
 - Upgraded managed boilerplate tools, host tests, skills, and `.githooks/pre-push` to [`v1.6.0`](https://github.com/LegendaryLionMan/legendarylionman-m5stack-stopwatch-boilerplate/releases/tag/v1.6.0), pinned `platformio.ini` dependencies (`@0.3.0` / `@9.6.0` / `@7.4.3`), bumped `pages.yml` actions (`@v6`/`@v5`/`@v5`), switched `verify.yml` to `doctor --offline`, set `branding.json` `homepage`, pruned superseded duplicate skills, and enabled GitHub CodeQL scanning.
 - Synced managed boilerplate tools, host tests, skills, and governance docs from `v1.2.0` to [`v1.4.1`](https://github.com/LegendaryLionMan/legendarylionman-m5stack-stopwatch-boilerplate/releases/tag/v1.4.1) (plus post-`v1.4.1` `tools/security_audit.py` CodeQL taint fix and `tools/embed_companion.py` manifest `merge` classification), adding `boilerplate-contribute`, `.github/ISSUE_TEMPLATE/boilerplate_learning.md`, and `python tools/project.py lock`/`unlock` multi-LLM coordination.
+
+### Pull requests
+- chore(boilerplate): upgrade managed files from v1.2.0 to v1.4.1 (#4)
+- chore(boilerplate): upgrade to v1.5.0 (bidirectional online freshness) (#6)
+- chore(boilerplate): upgrade to v1.6.0 (fleet hardening, pinned deps & SDL2 CI) (#7)
+- chore: sync boilerplate v1.7.1 full-stack docs, esptool v5 bench & ESP Web Tools hub (#8)
+- chore(security): sync StopWatch boilerplate v1.7.2 security gate & auto-release (#9)
 
 ## [2.2.1] - 2026-12-10
 

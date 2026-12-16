@@ -18,11 +18,11 @@
       "tone": "mint"
     },
     {
-      "label": "v2.2.1 · MIT",
+      "label": "v2.3.0 · MIT",
       "tone": "gold"
     }
   ],
-  "version": "2.2.1",
+  "version": "2.3.0",
   "dial": {
     "heading": "PYROBIT",
     "time": "LV.100",
