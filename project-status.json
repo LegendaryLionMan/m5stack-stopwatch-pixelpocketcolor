@@ -3,7 +3,7 @@
   "kind": "project",
   "stage": "03",
   "focus": "2.2.1 review fixes (UX-16..24) on top of the 2.2.0 graphics pass, qualified on the simulator; flash the C152 to check animation frame times, then retest buttons and touch (BUG-10, NEW-05, PPC-001..005).",
-  "template_revision": "b898c8746c52c7398748a62b5c6ff10f6025bcea",
+  "template_revision": "20c684a8325cb518c00b3eac3247a27b7fac16cf",
   "quick_reference": "quick-reference.html",
   "verification": [
     {
@@ -33,8 +33,8 @@
   ],
   "boilerplate": {
     "repo": "LegendaryLionMan/legendarylionman-m5stack-stopwatch-boilerplate",
-    "version": "1.7.1",
-    "revision": "b898c8746c52c7398748a62b5c6ff10f6025bcea",
-    "synced_at": "2026-12-15"
+    "version": "1.7.2",
+    "revision": "20c684a8325cb518c00b3eac3247a27b7fac16cf",
+    "synced_at": "2026-12-16"
   }
 }
