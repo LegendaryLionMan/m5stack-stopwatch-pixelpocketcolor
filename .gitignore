@@ -46,3 +46,19 @@ sim_save_backup.tmp
 # OS noise
 .DS_Store
 Thumbs.db
+
+# --- StopWatch Security & Runtime Defaults (v1.7.2) ---
+*.p12
+*.pfx
+credentials*.json
+*service-account*.json
+secrets.json
+.pypirc
+.npmrc
+id_rsa
+id_ed25519
+secrets.h
+.tmp/
+.venv/
+.pio/
+*.uf2
