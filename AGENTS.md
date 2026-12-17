@@ -1,5 +1,9 @@
 # AGENTS.md — PIXELPOCKET COLOUR (M5Stack StopWatch)
 
+Use [stopwatch-project-publisher](.agents/skills/stopwatch-project-publisher/SKILL.md) only for explicit post-release sharing requests.
+Follow the [publication guide](04.%20Documentation/PUBLICATION.md). Never activate sharing from a merge, tag or release event.
+Keep drafts local unless the owner requests a public artifact. Obtain separate approval for external submissions.
+
 Single canonical agent guide for this repository. `CLAUDE.md`, `GEMINI.md`
 and `.github/copilot-instructions.md` are thin pointers to this file; never
 duplicate rule text there. This project was adopted into the

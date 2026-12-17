@@ -1,0 +1,8 @@
+{
+  "title": "PixelPocket Colour",
+  "summary": "An 8-bit virtual pet for the M5Stack StopWatch C152 with ten species, three mini-games and step-powered care.",
+  "build": "A virtual pet that grows as you walk. The challenge was keeping the habitat visible while fitting care actions around a circular display.",
+  "ui": "The LVGL interface uses the rim for progress indicators and a curved action dock. The pet stays at the center of the habitat.",
+  "repository": "LegendaryLionMan/m5stack-stopwatch-pixelpocketcolor",
+  "listings": {}
+}

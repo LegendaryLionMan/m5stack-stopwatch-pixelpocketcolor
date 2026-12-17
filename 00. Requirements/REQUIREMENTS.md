@@ -1,5 +1,10 @@
 # PixelPocket Colour requirements
 
+## PUB-001 · Optional sharing
+
+After the first public stable release, the owner may prepare one release for five destinations.
+Reject unpublished tags, private repositories, mismatched revisions and invalid firmware. Never cross-post automatically.
+
 | ID | Requirement | Acceptance evidence |
 |---|---|---|
 | PPC-001 | Select and hatch one of ten pets, maintain its needs, and progress through the two Lv. 15 evolution branches and Lv. 100 Legend form. | Exercise deterministic care and progression in the simulator. Check egg selection, habitat and an evolution on the watch. |

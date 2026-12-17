@@ -25,3 +25,8 @@ flows and triaging the December 2 source audit.
   migration. Revisit versioning with a user-visible behavior change or release.
 
 Keep unresolved findings and next actions in the [issue register](../03.%20Testing/BUG_REPORT.md).
+
+## PUB-001 · One release at a time
+
+Use explicit manual preparation to keep public submissions independent from routine releases.
+Revisit persistent activation only if the owner requests it. Preserve the separate hardware and publication decisions.
