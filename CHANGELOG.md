@@ -3,6 +3,7 @@
 All notable changes to PIXELPOCKET COLOR on M5Stack StopWatch are documented in this file.
 
 ## [Unreleased]
+- Add optional, release-verified sharing drafts for GitHub, M5Burner, M5Ware, Hackaday and LVGL. Keep distribution manual.
 
 ## [2.3.1] - 2026-12-17
 

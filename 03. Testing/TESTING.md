@@ -1,5 +1,12 @@
 # Testing and evidence
 
+## PUB-001 · Publication checks
+
+Run `python -B -m unittest discover -s "03. Testing/host" -p test_publication.py`.
+Cover eligibility, release identity, asset integrity, wrong profiles, listing ownership, update scope and the manual workflow.
+If preparing a real package, follow [the review checklist](../04.%20Documentation/PUBLICATION.md).
+Record hardware installation separately. No automatic test publishes firmware.
+
 Run from the repository root with PlatformIO, Python 3.12 and SDL2 found through
 `pkg-config` (MSYS2 UCRT64 on Windows, `libsdl2-dev` on the Linux CI runner).
 Populate a new row when the source revision or test environment changes.
