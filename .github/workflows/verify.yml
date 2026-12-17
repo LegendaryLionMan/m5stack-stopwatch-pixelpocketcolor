@@ -44,6 +44,9 @@ jobs:
       - name: Run documentation checks (blocking + advisory summary)
         run: |
           python tools/check_documentation.py
+          python tools/check_visuals.py
+          python -m pip install playwright
+          python tools/check_owner_card.py --responsive
           python tools/check_documentation.py --advisory >> "$GITHUB_STEP_SUMMARY"
       - run: python tools/firmware_budget.py --summary >> "$GITHUB_STEP_SUMMARY"
 

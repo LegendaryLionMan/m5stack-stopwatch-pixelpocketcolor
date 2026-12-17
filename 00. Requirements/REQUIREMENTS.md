@@ -11,3 +11,8 @@
 
 Use the [verification matrix](../03.%20Testing/TESTING.md) for current evidence and the
 [issue register](../03.%20Testing/BUG_REPORT.md) for open gaps against these requirements.
+
+## VIS-001 · Identify the main display
+
+The README and offline owner card must describe the same numbered features from one 468 × 468 capture.
+The legend remains readable on a phone. The owner card prints on one page.

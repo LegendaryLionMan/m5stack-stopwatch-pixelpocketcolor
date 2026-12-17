@@ -4,6 +4,9 @@ All notable changes to PIXELPOCKET COLOR on M5Stack StopWatch are documented in 
 
 ## [Unreleased]
 
+- Generate the numbered README and offline card from one dial capture. Check visual drift, printed output and accessible tap targets in CI.
+- Restore the habitat banner through the app-specific generator on every release.
+
 ## [2.3.1] - 2026-12-17
 
 ### Changed
