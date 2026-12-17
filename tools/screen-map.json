@@ -1,0 +1,60 @@
+{
+  "title": "PixelPocket Colour",
+  "view": "Day habitat",
+  "capture": "qa_screenshots/01_watch_idle.png",
+  "pins": [
+    [
+      94,
+      72,
+      "Pet identity",
+      "Check the name and current form in the top panel."
+    ],
+    [
+      35,
+      142,
+      "Experience",
+      "The left rim tracks progress toward the next level."
+    ],
+    [
+      114,
+      216,
+      "Pet interaction",
+      "Tap your pet for affection. Hold for a big hug.",
+      1
+    ],
+    [
+      65,
+      348,
+      "Care actions",
+      "Use the curved dock to feed, clean, play, heal or put your pet to sleep.",
+      1
+    ],
+    [
+      376,
+      69,
+      "Level and status",
+      "Read level, clock, coin balance and battery at the top."
+    ],
+    [
+      446,
+      174,
+      "Care score",
+      "The right rim tracks care. Care influences how the pet evolves."
+    ],
+    [
+      384,
+      309,
+      "Vital signs",
+      "The four meters show hunger, happiness, energy and hygiene."
+    ],
+    [
+      401,
+      346,
+      "More options",
+      "Tap the three dots for the shop, wardrobe, stats and settings.",
+      1
+    ]
+  ],
+  "controls": "On the habitat screen, press A for More or B for a favorite treat. In menus, A moves the highlight and B selects.",
+  "renderer": "habitat"
+}

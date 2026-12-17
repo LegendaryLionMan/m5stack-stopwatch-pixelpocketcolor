@@ -70,3 +70,8 @@ Unplugging the watch is detected; the page switches back to *Not connected*.
 The pet is stored in two NVS save slots (primary and backup) and survives power
 loss and firmware updates. To flash new firmware, follow the
 [development guide](DEVELOPMENT.md#build-and-preview).
+
+## Reading the screen map
+
+Match the numbers on the main display to the numbered descriptions. Red markers identify actions. Blue markers identify readings.
+On a phone, scroll below the dial for the full list. The README also has an expandable text guide.

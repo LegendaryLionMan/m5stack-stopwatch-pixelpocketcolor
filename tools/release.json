@@ -29,7 +29,7 @@
     "heading": "## [{version}] - {date}"
   },
   "after_bump": [
-    "python tools/render_branding.py"
+    "python tools/check_visuals.py --render-banner"
   ],
   "verify": "python -m unittest discover -s \"03. Testing/host\" -p \"test_*.py\" -v",
   "check_workflows": [
@@ -40,5 +40,6 @@
       "workflow": "release.yml",
       "ref": "tag"
     }
-  ]
+  ],
+  "setup": "python -m pip install pillow"
 }

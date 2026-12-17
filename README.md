@@ -28,6 +28,30 @@
 
 ---
 
+<!-- screen-map:start -->
+## Screen Elements Map
+
+<p align="center">
+  <img src="04.%20Documentation/screen-elements-map.png" width="100%" alt="PixelPocket Colour · Day habitat with numbered features listed below">
+</p>
+
+<details>
+<summary>Read the numbered screen guide</summary>
+
+1. **Pet identity** — Check the name and current form in the top panel.
+2. **Experience** — The left rim tracks progress toward the next level.
+3. **Pet interaction** — Tap your pet for affection. Hold for a big hug.
+4. **Care actions** — Use the curved dock to feed, clean, play, heal or put your pet to sleep.
+5. **Level and status** — Read level, clock, coin balance and battery at the top.
+6. **Care score** — The right rim tracks care. Care influences how the pet evolves.
+7. **Vital signs** — The four meters show hunger, happiness, energy and hygiene.
+8. **More options** — Tap the three dots for the shop, wardrobe, stats and settings.
+
+On the habitat screen, press A for More or B for a favorite treat. In menus, A moves the highlight and B selects.
+
+</details>
+<!-- screen-map:end -->
+
 ## Visual Preview
 
 Round captures come from the deterministic simulator references in
