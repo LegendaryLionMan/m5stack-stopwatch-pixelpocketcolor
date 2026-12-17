@@ -41,6 +41,10 @@ jobs:
       - run: python tools/project.py doctor --offline
       - run: python tools/security_gate.py --profile stopwatch --offline --fail-on high
       - run: python tools/project.py verify
+      - name: Run documentation checks (blocking + advisory summary)
+        run: |
+          python tools/check_documentation.py
+          python tools/check_documentation.py --advisory >> "$GITHUB_STEP_SUMMARY"
       - run: python tools/firmware_budget.py --summary >> "$GITHUB_STEP_SUMMARY"
 
   merge-ready:

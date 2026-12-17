@@ -4,6 +4,9 @@ All notable changes to PIXELPOCKET COLOR on M5Stack StopWatch are documented in 
 
 ## [Unreleased]
 
+### Changed
+- **Boilerplate Upgrade (`v1.7.2` → `v1.7.8`)**: Synced managed tooling, host tests, workflows (`auto-release.yml`, `deps-check.yml`, `pages.yml`, `security-scan.yml`), skills, `WRITING-GUIDE.md`, `VISUAL-GUIDE.md`, `GLOSSARY.md`, and `tools/check_documentation.py` (wired into `.github/workflows/verify.yml`), added tag-SHA binding to `.github/workflows/release.yml`, and synced `05. Go-Live/RELEASE.md`.
+
 ## [2.3.0] - 2026-12-16
 
 ### Changed
